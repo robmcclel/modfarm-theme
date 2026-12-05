@@ -1152,7 +1152,7 @@ function modfarm_get_ppb_visualizer_samples(): array {
         $posts = get_posts([
             'post_type' => $query_post_type,
             'post_status' => ['publish', 'draft', 'private'],
-            'posts_per_page' => 12,
+            'posts_per_page' => in_array($post_type, ['page', 'post', 'book'], true) ? -1 : 12,
             'orderby' => 'date',
             'order' => 'DESC',
             'suppress_filters' => false,
@@ -1475,23 +1475,32 @@ function modfarm_ajax_ppb_visualizer_preview() {
         }
         $raw_changed = isset($_POST['changedPatterns']) ? wp_unslash($_POST['changedPatterns']) : '';
         $changed = is_string($raw_changed) ? json_decode($raw_changed, true) : [];
+        $local = isset($_POST['localLayout']) && in_array($content_type, ['page', 'post', 'book'], true);
         $resolved = [];
         foreach (['header', 'body', 'footer'] as $zone) {
             if (!is_array($changed) || !isset($changed[$zone]) || !is_string($changed[$zone])) continue;
             $field = $types[$content_type]['fields'][$zone] ?? '';
+            if ($local && (!$field || !isset(modfarm_get_registered_patterns_for_field($field)[$changed[$zone]]))) continue;
             if ($field) $resolved[$zone] = modfarm_ppb_visualizer_resolve_slug($field, $changed[$zone], get_option('modfarm_theme_settings', []));
         }
-        $plan = modfarm_settings_content_preview_plan($post, $resolved);
+        $plan = modfarm_settings_content_preview_plan($post, $resolved, $local);
         $url = $post->post_status === 'publish' ? get_permalink($post) : get_preview_post_link($post);
         $url = add_query_arg([
             'mf_settings_preview' => $sample_id,
             'mf_settings_nonce' => wp_create_nonce('modfarm_settings_content_preview_' . $sample_id),
             'mf_settings_patterns' => wp_json_encode($resolved),
         ], $url);
+        if ($local) $url = add_query_arg('mf_settings_local', '1', $url);
         $message = $resolved ? 'Previewing layout changes. ' : 'Current page. ';
         $message .= implode(' ', $plan['messages']);
-        if ($resolved) $message .= ' Saving defaults does not apply replacements to this page.';
-        wp_send_json_success(['url' => $url, 'message' => trim($message)]);
+        if ($resolved && !$local) $message .= ' Saving defaults does not apply replacements to this page.';
+        $applicable = $plan['replacements'] + $plan['chrome'];
+        $apply = $local && $applicable && count($applicable) === count($resolved) ? [
+            'nonce' => wp_create_nonce(modfarm_settings_layout_apply_action($post, $plan)),
+            'patterns' => $resolved,
+            'confirm' => (bool) $plan['replacements'],
+        ] : null;
+        wp_send_json_success(['url' => $url, 'message' => trim($message), 'apply' => $apply]);
     }
 
     $html = modfarm_build_ppb_visualizer_document([
@@ -3807,6 +3816,14 @@ function modfarm_render_settings_page() {
                                         <h3 class="mf-group-title">Preview Content</h3>
                                         <label for="mf-ppb-visualizer-sample" class="screen-reader-text">Preview Content</label>
                                         <p class="description">Shows the selected item’s saved content and layout. Change a pattern to preview that zone; saving defaults does not replace existing page content.</p><select id="mf-ppb-visualizer-sample"></select>
+                                        <div id="mf-ppb-local-layout" hidden>
+                                            <h4>Layout for selected item</h4>
+                                            <div data-local-patterns></div>
+                                            <p>
+                                                <button type="button" class="button button-primary" data-local-apply disabled>Apply Layout</button>
+                                                <button type="button" class="button" data-local-discard>Discard Preview</button>
+                                            </p>
+                                        </div>
                                     </div>
 
                                     <div class="mf-settings-group mf-ppb-layout-panel is-active" data-ppb-layout-type="book">

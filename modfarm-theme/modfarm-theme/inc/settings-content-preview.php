@@ -3,7 +3,7 @@
 defined('ABSPATH') || exit;
 
 /** Resolve only explicitly changed zones, retaining the saved layout elsewhere. */
-function modfarm_settings_content_preview_plan($post, array $patterns): array {
+function modfarm_settings_content_preview_plan($post, array $patterns, bool $local = false): array {
     $blocks = parse_blocks((string) $post->post_content);
     $summary = modfarm_get_ppb_zone_summary_for_post($post->ID, $post->post_type);
     $zoned = ($summary['content_state'] ?? '') === 'Zoned';
@@ -34,11 +34,11 @@ function modfarm_settings_content_preview_plan($post, array $patterns): array {
                 'slug' => $slug,
                 'content' => serialize_blocks($incoming),
             ];
-            if ($zone === 'body') {
-                $plan['messages'][] = 'Replacing the body can remove blocks outside matching Content Slots. This preview does not save changes.';
+            if ($zone === 'body' || $local) {
+                $plan['messages'][] = 'Replacing the ' . $zone . ' can remove blocks outside matching Content Slots.';
             }
         } elseif ($hybrid && $zone !== 'body') {
-            if (modfarm_ppb_get_local_chrome_override_slug($post->ID, $zone) !== '') {
+            if (!$local && modfarm_ppb_get_local_chrome_override_slug($post->ID, $zone) !== '') {
                 $plan['messages'][] = ucfirst($zone) . ' has a local override and is retained.';
                 continue;
             }
@@ -90,7 +90,7 @@ function modfarm_settings_content_preview_request(): void {
     show_admin_bar(false);
     $raw = $_GET['mf_settings_patterns'] ?? '';
     $patterns = is_string($raw) ? json_decode(wp_unslash($raw), true) : [];
-    $plan = modfarm_settings_content_preview_plan(get_post($id), is_array($patterns) ? $patterns : []);
+    $plan = modfarm_settings_content_preview_plan(get_post($id), is_array($patterns) ? $patterns : [], isset($_GET['mf_settings_local']));
     if ($plan['replacements']) {
         add_filter('the_content', static function ($content) use ($id, $plan) {
             if (get_the_ID() !== $id || !in_the_loop() || !is_main_query()) return $content;
@@ -104,3 +104,48 @@ function modfarm_settings_content_preview_request(): void {
     }
 }
 add_action('template_redirect', 'modfarm_settings_content_preview_request', 1);
+
+/** Bind approval to the item, its stored content, and the exact previewed changes. */
+function modfarm_settings_layout_apply_action($post, array $plan): string {
+    return 'modfarm_settings_layout_apply_' . $post->ID . '_' . hash('sha256', serialize([
+        $post->post_content, $post->post_modified_gmt, $plan,
+        modfarm_ppb_get_local_chrome_override_slug($post->ID, 'header'),
+        modfarm_ppb_get_local_chrome_override_slug($post->ID, 'footer'),
+    ]));
+}
+
+function modfarm_ajax_settings_layout_apply(): void {
+    $id = absint($_POST['sampleId'] ?? 0);
+    $post = get_post($id);
+    if (!$id || !$post || !in_array($post->post_type, ['page', 'post', 'book'], true)
+        || !current_user_can('edit_theme_options') || !current_user_can('edit_post', $id)
+        || in_array($post->post_status, ['trash', 'auto-draft'], true)) {
+        wp_send_json_error(['message' => 'You cannot apply a layout to this item.'], 403);
+    }
+
+    $raw_patterns = $_POST['patterns'] ?? '';
+    $patterns = is_string($raw_patterns) ? json_decode(wp_unslash($raw_patterns), true) : null;
+    $plan = modfarm_settings_content_preview_plan($post, is_array($patterns) ? $patterns : [], true);
+    $nonce = $_POST['nonce'] ?? '';
+    if (!is_string($nonce) || !wp_verify_nonce(wp_unslash($nonce), modfarm_settings_layout_apply_action($post, $plan))) {
+        wp_send_json_error(['message' => 'The item or layout has changed. Refresh the preview and try again.'], 409);
+    }
+
+    if ($plan['replacements']) {
+        $content = modfarm_settings_content_preview_replace($post->post_content, $plan['replacements']);
+        $result = wp_update_post(['ID' => $id, 'post_content' => wp_slash($content)], true);
+        if (!$result || is_wp_error($result)) {
+            wp_send_json_error(['message' => 'The layout could not be saved.'], 500);
+        }
+    }
+
+    $keys = modfarm_ppb_local_chrome_override_meta_keys();
+    foreach ($plan['chrome'] as $zone => $slug) {
+        if (get_post_meta($id, $keys[$zone], true) !== $slug && !update_post_meta($id, $keys[$zone], $slug)) {
+            wp_send_json_error(['message' => 'The layout could not be fully saved. Refresh the preview to see the current layout.'], 500);
+        }
+    }
+
+    wp_send_json_success();
+}
+add_action('wp_ajax_modfarm_settings_layout_apply', 'modfarm_ajax_settings_layout_apply');

@@ -32,7 +32,7 @@ function modfarm_ppb_hydrate_empty_slots_in_blocks($blocks, $payloads, &$changed
 function modfarm_ppb_get_local_chrome_override_slug($id, $zone) { return $GLOBALS['local'][$zone] ?? ''; }
 function absint($value) { return abs((int) $value); }
 function current_user_can(...$args) { return $GLOBALS['allowed']; }
-function wp_verify_nonce(...$args) { return $GLOBALS['nonce_ok']; }
+function wp_verify_nonce($nonce, $action) { return $GLOBALS['nonce_ok'] && ($GLOBALS['expected_action'] ?? $action) === $action; }
 function wp_unslash($value) { return $value; }
 function sanitize_text_field($value) { return $value; }
 function is_singular() { return true; }
@@ -89,3 +89,37 @@ check($no_cache && $admin_bar === false, 'Live preview disables caching and hide
 $chrome = $filters['modfarm_ppb_hybrid_chrome_slugs'];
 check($chrome(['footer'=>'old'],10)['footer'] === 'new', 'Preview overrides the selected item only');
 check($chrome(['footer'=>'old'],20)['footer'] === 'old', 'Other items retain their layout');
+
+function modfarm_ppb_local_chrome_override_meta_keys() { return ['header'=>'header','footer'=>'footer']; }
+function wp_slash($value) { return $value; }
+function is_wp_error($value) { return false; }
+function wp_update_post($data, $return_error) {
+    $GLOBALS['posts'][$data['ID']]->post_content = $data['post_content'];
+    return $data['ID'];
+}
+function wp_send_json_error($data, $status) { throw new RuntimeException($data['message'], $status); }
+function wp_send_json_success() { throw new RuntimeException('OK', 200); }
+
+$summary = ['content_state'=>'Zoned','layout_mode'=>'Full PPB'];
+$post->post_status = 'publish';
+$post->post_modified_gmt = '2026-12-05 18:00:00';
+$posts[11] = clone $post;
+$posts[11]->ID = 11;
+$proposal = ['body'=>'new'];
+$plan = modfarm_settings_content_preview_plan($post, $proposal, true);
+$expected_action = modfarm_settings_layout_apply_action($post, $plan);
+$_POST = ['sampleId'=>'11','nonce'=>'valid','patterns'=>json_encode($proposal)];
+try { modfarm_ajax_settings_layout_apply(); } catch (RuntimeException $e) {
+    check($e->getCode() === 409 && $posts[11]->post_content === $original, 'A preview cannot apply to a different item');
+}
+$_POST['sampleId'] = '10';
+$post->post_modified_gmt = '2026-12-05 19:00:00';
+try { modfarm_ajax_settings_layout_apply(); } catch (RuntimeException $e) {
+    check($e->getCode() === 409 && $post->post_content === $original, 'An intervening edit invalidates the preview');
+}
+$expected_action = modfarm_settings_layout_apply_action($post, $plan);
+try { modfarm_ajax_settings_layout_apply(); } catch (RuntimeException $e) {
+    check($e->getCode() === 200, 'The current preview can be applied');
+}
+check($post->post_content === modfarm_settings_content_preview_replace($original, $plan['replacements']), 'Apply saves the previewed block layout');
+check($posts[11]->post_content === $original, 'Apply leaves other items alone');
