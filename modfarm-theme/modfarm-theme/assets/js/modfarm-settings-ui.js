@@ -700,6 +700,11 @@
     const frameWrap = visualizer.querySelector('.mf-ppb-visualizer__frame-wrap');
     const feedback = document.getElementById('mf-ppb-visualizer-feedback');
     const refreshButton = document.getElementById('mf-ppb-visualizer-refresh');
+    const localLayout = document.getElementById('mf-ppb-local-layout');
+    const localFields = localLayout?.querySelector('[data-local-patterns]');
+    const applyButton = localLayout?.querySelector('[data-local-apply]');
+    let receipt = null;
+    let applying = false;
     const initialPatterns = new Map();
     Object.values(types).forEach(type => Object.values(type.fields || {}).forEach(field => {
       const select = fieldSelect(field);
@@ -770,6 +775,39 @@
       sampleSelect.disabled = false;
     }
 
+    function resetLocalFields() {
+      if (!localLayout) return;
+      localFields.replaceChildren();
+      localLayout.hidden = !['page', 'post', 'book'].includes(activeType) ||
+        !sampleSelect || sampleSelect.disabled || !!archivePreviewType;
+      if (localLayout.hidden) return;
+
+      applyButton.textContent = 'Apply to ' + sampleSelect.selectedOptions[0].textContent;
+      Object.entries(activeFields()).forEach(([zone, field]) => {
+        const defaults = fieldSelect(field);
+        if (!defaults) return;
+        const label = document.createElement('label');
+        label.textContent = zone[0].toUpperCase() + zone.slice(1) + ' ';
+        const select = document.createElement('select');
+        select.dataset.zone = zone;
+        select.add(new Option('Keep current', ''));
+        Array.from(defaults.options).forEach(option => {
+          if (option.value && option.value !== 'default' && !option.disabled) {
+            select.add(new Option(option.textContent, option.value));
+          }
+        });
+        label.appendChild(select);
+        localFields.appendChild(label);
+      });
+    }
+
+    function localPatterns() {
+      if (!localLayout || localLayout.hidden) return {};
+      return Object.fromEntries(Array.from(localFields.querySelectorAll('select'))
+        .filter(select => select.value)
+        .map(select => [select.dataset.zone, select.value]));
+    }
+
     function currentPatterns() {
       const fields = activeFields();
       return {
@@ -797,6 +835,9 @@
     }
 
     function queueRefresh(delay) {
+      requestId++;
+      receipt = null;
+      if (applyButton) applyButton.disabled = true;
       window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(refreshPreview, delay || 150);
     }
@@ -815,7 +856,10 @@
       payload.set('previewScope', 'ppb_layout');
       payload.set('sampleId', !archivePreviewType && sampleSelect && !sampleSelect.disabled ? sampleSelect.value : '0');
       payload.set('patterns', JSON.stringify(currentPatterns()));
-      payload.set('changedPatterns', JSON.stringify(changedPatterns()));
+      const local = localPatterns();
+      const isLocal = Object.keys(local).length > 0;
+      if (isLocal) payload.set('localLayout', '1');
+      payload.set('changedPatterns', JSON.stringify(isLocal ? local : changedPatterns()));
 
       try {
         const response = await window.fetch(config.ajaxUrl, {
@@ -841,10 +885,14 @@
           frame.removeAttribute('src');
           frame.srcdoc = data.data.html;
         }
+        if (isLocal && data.data.apply && applyButton) {
+          receipt = { ...data.data.apply, sampleId: payload.get('sampleId') };
+          applyButton.disabled = applying;
+        }
         updateViewport();
         setFeedback(data.data.message || 'Pattern sample · no saved content selected.');
       } catch (error) {
-        setFeedback(error && error.message ? error.message : 'Preview could not be generated.', true);
+        if (currentRequest === requestId) setFeedback(error && error.message ? error.message : 'Preview could not be generated.', true);
       }
     }
 
@@ -865,6 +913,7 @@
         }
         updateLayoutTabs();
         updateSampleSelect();
+        resetLocalFields();
         queueRefresh(0);
       });
     });
@@ -876,6 +925,7 @@
         if (!selectEl) return;
         selectEl.addEventListener('change', () => {
           if (typeKey === (archivePreviewType || activeType)) {
+            resetLocalFields();
             queueRefresh(150);
           }
         });
@@ -885,18 +935,59 @@
     root.querySelectorAll('[data-archive-layout-preview]').forEach(button => {
       button.addEventListener('click', () => {
         archivePreviewType = button.dataset.archiveLayoutPreview;
+        resetLocalFields();
         queueRefresh(0);
       });
     });
     if (sampleSelect) {
-      sampleSelect.addEventListener('change', () => { archivePreviewType = ''; queueRefresh(0); });
+      sampleSelect.addEventListener('change', () => {
+        archivePreviewType = '';
+        resetLocalFields();
+        queueRefresh(0);
+      });
     }
     if (refreshButton) {
       refreshButton.addEventListener('click', () => queueRefresh(0));
     }
+    localFields?.addEventListener('change', () => queueRefresh(0));
+    localLayout?.querySelector('[data-local-discard]').addEventListener('click', () => {
+      resetLocalFields();
+      queueRefresh(0);
+    });
+    applyButton?.addEventListener('click', async () => {
+      if (!receipt || applying) return;
+      if (receipt.confirm && !window.confirm(applyButton.textContent +
+        '? Blocks outside matching Content Slots in the previewed zones may be replaced.')) return;
+
+      const current = receipt;
+      const revision = requestId;
+      applying = true;
+      applyButton.disabled = true;
+      setFeedback('Applying layout…');
+      const payload = new window.FormData();
+      payload.set('action', 'modfarm_settings_layout_apply');
+      payload.set('nonce', current.nonce);
+      payload.set('sampleId', current.sampleId);
+      payload.set('patterns', JSON.stringify(current.patterns));
+      try {
+        const response = await window.fetch(config.ajaxUrl, {method: 'POST', credentials: 'same-origin', body: payload});
+        const result = await response.json();
+        if (!result.success) throw new Error(result.data?.message || 'The layout could not be saved.');
+        if (revision === requestId) {
+          resetLocalFields();
+          queueRefresh(0);
+        }
+      } catch (error) {
+        if (revision === requestId) setFeedback(error.message, true);
+      } finally {
+        applying = false;
+        if (revision !== requestId) applyButton.disabled = !receipt;
+      }
+    });
     window.addEventListener('resize', updateViewport);
     updateLayoutTabs();
     updateSampleSelect();
+    resetLocalFields();
     updateViewport();
     queueRefresh(0);
   }
