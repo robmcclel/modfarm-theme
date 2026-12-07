@@ -5,10 +5,10 @@ const start = source.indexOf('  function initPpbVisualizer()');
 const end = source.indexOf('\n  initPpbVisualizer();', start);
 const initializer = source.slice(start, end);
 (async () => {
-  const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
+  const browser = await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
   const page = await browser.newPage();
   const errors = []; page.on('pageerror', error => errors.push(error.message));
-  const html = '<main id="root"><button class="mf-ppb-layout-tab" data-ppb-layout-type="page">Pages</button><section class="mf-ppb-layout-panel" data-ppb-layout-type="page"></section><select id="mf-ppb-visualizer-sample"></select>' +
+  const html = '<main id="root"><button class="mf-ppb-layout-tab" data-ppb-layout-type="page">Pages</button><section class="mf-ppb-layout-panel" data-ppb-layout-type="page"></section><select id="mf-ppb-visualizer-sample"></select><div id="mf-ppb-local-layout" hidden><div data-local-patterns></div><button data-local-apply>Apply</button><button data-local-discard>Discard</button></div>' +
     ['header','body','footer'].map(zone => '<select name="modfarm_theme_settings[page_'+zone+'_pattern]"><option value="default">Default</option><option value="new">New</option></select>').join('') +
     '<section id="mf-ppb-visualizer"><div class="mf-ppb-visualizer__frame-wrap"><iframe id="mf-ppb-visualizer-frame" sandbox="allow-same-origin"></iframe></div><div id="mf-ppb-visualizer-feedback"></div></section></main>';
   await page.route('https://preview.test/**', route => route.fulfill({contentType:'text/html',body:route.request().url().includes('/admin') ? html : '<h1>Saved page content</h1><a href="/logout">Logout</a>'}));
@@ -17,7 +17,9 @@ const initializer = source.slice(start, end);
     window.requests = [];
     window.fetch = async (url, options) => {
       const values = Object.fromEntries(options.body.entries()); window.requests.push(values);
-      return {json:async () => ({success:true,data:{url:'https://preview.test/content?id='+values.sampleId+'&request='+window.requests.length,message:JSON.stringify(JSON.parse(values.changedPatterns)).length > 2 ? 'Previewing layout changes.' : 'Current page.'}})};
+      if (values.action === 'modfarm_settings_layout_apply') return {json:async () => ({success:true})};
+      const apply = values.localLayout ? {nonce:'signed', patterns:JSON.parse(values.changedPatterns), confirm:false} : null;
+      return {json:async () => ({success:true,data:{apply,url:'https://preview.test/content?id='+values.sampleId+'&request='+window.requests.length,message:JSON.stringify(JSON.parse(values.changedPatterns)).length > 2 ? 'Previewing layout changes.' : 'Current page.'}})};
     };
   });
   await page.addScriptTag({content:'(function(){const root=document.getElementById("root"), deviceWidth=1440;function resizeStudio(){}const config={ajaxUrl:"/ajax",visualizerNonce:"test",visualizerTypes:{page:{fields:{header:"page_header_pattern",body:"page_body_pattern",footer:"page_footer_pattern"}}},visualizerSamples:{page:[{value:"1",label:"First"},{value:"2",label:"Second"}]}};'+initializer+'\ninitPpbVisualizer();})();'});
@@ -41,6 +43,20 @@ const initializer = source.slice(start, end);
   assert.deepEqual(JSON.parse(request.changedPatterns), {body:'new'});
   await page.locator('[name="modfarm_theme_settings[page_body_pattern]"]').selectOption('default');
   await page.waitForFunction(() => window.requests.at(-1).sampleId === '2' && window.requests.at(-1).changedPatterns === '{}');
+  const localBody = page.locator('[data-local-patterns] select[data-zone="body"]');
+  const apply = page.getByRole('button', {name:'Apply to Second'});
+  await localBody.selectOption('new');
+  await apply.waitFor();
+  assert.equal(await page.locator('[name="modfarm_theme_settings[page_body_pattern]"]').inputValue(), 'default');
+  await page.getByRole('button', {name:'Discard'}).click();
+  assert.equal(await localBody.inputValue(), '');
+  assert.equal(await apply.isDisabled(), true);
+  await localBody.selectOption('new');
+  await apply.click();
+  await page.waitForFunction(() => window.requests.some(item => item.action === 'modfarm_settings_layout_apply'));
+  const applied = await page.evaluate(() => window.requests.find(item => item.action === 'modfarm_settings_layout_apply'));
+  assert.equal(applied.sampleId, '2');
+  assert.deepEqual(JSON.parse(applied.patterns), {body:'new'});
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('PASS real-content preview URL, explicit zone changes, reverting defaults, sample switching, and account link isolation');
