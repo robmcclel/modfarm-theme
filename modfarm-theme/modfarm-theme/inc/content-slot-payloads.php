@@ -395,6 +395,37 @@ function modfarm_ppb_replace_post_zone_with_pattern(int $post_id, string $target
     return true;
 }
 
+/** Build the same safe conversion for saved changes and read-only previews. */
+function modfarm_ppb_build_safe_conversion_markup(string $original_content): string {
+    $header_markup = function_exists('modfarm_ppb_build_zone_markup')
+        ? modfarm_ppb_build_zone_markup('header', '', [
+            'origin' => 'legacy-migrated',
+            'locked' => false,
+            'version' => 1,
+        ])
+        : '';
+    $body_markup = function_exists('modfarm_ppb_build_zone_markup')
+        ? modfarm_ppb_build_zone_markup('body', $original_content, [
+            'origin' => 'legacy-migrated',
+            'locked' => false,
+            'version' => 1,
+        ])
+        : '';
+    $footer_markup = function_exists('modfarm_ppb_build_zone_markup')
+        ? modfarm_ppb_build_zone_markup('footer', '', [
+            'origin' => 'legacy-migrated',
+            'locked' => false,
+            'version' => 1,
+        ])
+        : '';
+
+    if ($header_markup === '' || $body_markup === '' || $footer_markup === '') {
+        return '';
+    }
+
+    return implode("\n\n", [$header_markup, $body_markup, $footer_markup]);
+}
+
 /**
  * Safely convert Legacy PPB or Plain content into explicit zoned content.
  *
@@ -420,45 +451,19 @@ function modfarm_ppb_safe_convert_post_to_zoned(int $post_id): bool {
         return false;
     }
 
-    $header_markup = function_exists('modfarm_ppb_build_zone_markup')
-        ? modfarm_ppb_build_zone_markup('header', '', [
-            'origin' => 'legacy-migrated',
-            'locked' => false,
-            'version' => 1,
-        ])
-        : '';
-    $body_markup = function_exists('modfarm_ppb_build_zone_markup')
-        ? modfarm_ppb_build_zone_markup('body', $original_content, [
-            'origin' => 'legacy-migrated',
-            'locked' => false,
-            'version' => 1,
-        ])
-        : '';
-    $footer_markup = function_exists('modfarm_ppb_build_zone_markup')
-        ? modfarm_ppb_build_zone_markup('footer', '', [
-            'origin' => 'legacy-migrated',
-            'locked' => false,
-            'version' => 1,
-        ])
-        : '';
-
-    if ($header_markup === '' || $body_markup === '' || $footer_markup === '') {
-        return false;
-    }
-
-    $updated_content = implode("\n\n", [$header_markup, $body_markup, $footer_markup]);
-    if ($updated_content === $original_content) {
+    $updated_content = modfarm_ppb_build_safe_conversion_markup($original_content);
+    if ($updated_content === '') {
         return false;
     }
 
     remove_action('save_post', 'modfarm_ppb_sync_slot_payloads_on_save', 20);
-    wp_update_post([
+    $result = wp_update_post([
         'ID' => $post_id,
-        'post_content' => $updated_content,
-    ]);
+        'post_content' => wp_slash($updated_content),
+    ], true);
     add_action('save_post', 'modfarm_ppb_sync_slot_payloads_on_save', 20, 3);
 
-    return true;
+    return (bool) $result && !is_wp_error($result);
 }
 
 /**

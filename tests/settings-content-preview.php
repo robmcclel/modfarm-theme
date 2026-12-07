@@ -123,3 +123,56 @@ try { modfarm_ajax_settings_layout_apply(); } catch (RuntimeException $e) {
 }
 check($post->post_content === modfarm_settings_content_preview_replace($original, $plan['replacements']), 'Apply saves the previewed block layout');
 check($posts[11]->post_content === $original, 'Apply leaves other items alone');
+
+class WP_Post {
+    public $ID = 32;
+    public $post_type = 'page';
+    public $post_status = 'publish';
+    public $post_content = 'Authored blocks';
+    public $post_modified_gmt = '2026-12-07 02:00:00';
+}
+function __($text, $domain) { return $text; }
+function wp_get_theme() {
+    return new class {
+        public function get_page_templates($post, $type) {
+            return $type === 'page' ? ['singular-hybrid.php' => 'Hybrid'] : [];
+        }
+    };
+}
+function get_page_template_slug($post) { return $GLOBALS['assigned_template']; }
+function modfarm_detect_ppb_zones_in_content($content) { return ['is_zoned' => str_starts_with($content, '[Header]')]; }
+function modfarm_ppb_build_safe_conversion_markup($content) { return '[Header][Body]' . $content . '[Footer]'; }
+function modfarm_ppb_safe_convert_post_to_zoned($id) {
+    $target = get_post($id);
+    $target->post_content = modfarm_ppb_build_safe_conversion_markup($target->post_content);
+    return true;
+}
+function update_post_meta($id, $key, $value) {
+    if ($key !== '_wp_page_template') return false;
+    $GLOBALS['assigned_template'] = $value;
+    return true;
+}
+
+$target = new WP_Post();
+$posts[32] = $target;
+$assigned_template = '';
+$template = 'singular-hybrid.php';
+$plan = modfarm_settings_structural_layout_plan($target, 'template', $template);
+check($plan['template'] === $template, 'The registered template can be previewed');
+check(!modfarm_settings_structural_layout_plan($target, 'template', 'unknown.php'), 'An unregistered template is rejected');
+$target->post_type = 'book';
+check(!modfarm_settings_structural_layout_plan($target, 'template', $template), 'Templates are restricted to the current post type');
+$target->post_type = 'page';
+$expected_action = modfarm_settings_layout_apply_action($target, $plan);
+$_POST = ['sampleId'=>'32','nonce'=>'valid','operation'=>'template','value'=>$template];
+try { modfarm_ajax_settings_layout_apply(); } catch (RuntimeException $e) {
+    check($e->getCode() === 200 && $assigned_template === $template && $target->post_content === 'Authored blocks', 'Applying a template changes the assignment alone');
+}
+$plan = modfarm_settings_structural_layout_plan($target, 'convert', '');
+check($plan['converted_content'] === '[Header][Body]Authored blocks[Footer]' && $target->post_content === 'Authored blocks', 'Conversion preview wraps the saved content without writing');
+$expected_action = modfarm_settings_layout_apply_action($target, $plan);
+$_POST = ['sampleId'=>'32','nonce'=>'valid','operation'=>'convert'];
+try { modfarm_ajax_settings_layout_apply(); } catch (RuntimeException $e) {
+    check($e->getCode() === 200 && $target->post_content === $plan['converted_content'] && $assigned_template === $template, 'Applying conversion leaves the template assignment intact');
+}
+check(!modfarm_settings_structural_layout_plan($target, 'convert', ''), 'Already-zoned content cannot be converted again');

@@ -1473,6 +1473,30 @@ function modfarm_ajax_ppb_visualizer_preview() {
         if (!$post || !isset($types[$content_type]) || $post->post_type !== $expected || !current_user_can('edit_post', $sample_id)) {
             wp_send_json_error(['message' => 'Choose content you can edit in this content type.'], 403);
         }
+        if (isset($_POST['operation'])) {
+            $operation = is_string($_POST['operation']) ? wp_unslash($_POST['operation']) : '';
+            $value = isset($_POST['value']) && is_string($_POST['value']) ? wp_unslash($_POST['value']) : '';
+            $plan = modfarm_settings_structural_layout_plan($post, $operation, $value);
+            if (!$plan) wp_send_json_error(['message' => 'This layout change is no longer available.'], 409);
+            $url = $post->post_status === 'publish' ? get_permalink($post) : get_preview_post_link($post);
+            $url = add_query_arg([
+                'mf_settings_preview' => $sample_id,
+                'mf_settings_nonce' => wp_create_nonce('modfarm_settings_content_preview_' . $sample_id),
+                'mf_settings_operation' => $operation,
+                'mf_settings_value' => $value,
+            ], $url);
+            wp_send_json_success([
+                'url' => $url,
+                'message' => $operation === 'convert'
+                    ? 'Conversion keeps the saved blocks in the Body and adds empty Header and Footer zones.'
+                    : 'Previewing the assigned template with the saved content.',
+                'apply' => [
+                    'nonce' => wp_create_nonce(modfarm_settings_layout_apply_action($post, $plan)),
+                    'operation' => $operation,
+                    'value' => $value,
+                ],
+            ]);
+        }
         $raw_changed = isset($_POST['changedPatterns']) ? wp_unslash($_POST['changedPatterns']) : '';
         $changed = is_string($raw_changed) ? json_decode($raw_changed, true) : [];
         $local = isset($_POST['localLayout']) && in_array($content_type, ['page', 'post', 'book'], true);
