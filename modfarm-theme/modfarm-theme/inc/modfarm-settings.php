@@ -1488,7 +1488,7 @@ function modfarm_ajax_ppb_visualizer_preview() {
             wp_send_json_success([
                 'url' => $url,
                 'message' => $operation === 'convert'
-                    ? 'Conversion keeps the saved blocks in the Body and adds empty Header and Footer zones.'
+                    ? 'Conversion switches to Default (PPB), keeps the saved blocks in the Body, and adds empty Header and Footer zones.'
                     : 'Previewing the assigned template with the saved content.',
                 'apply' => [
                     'nonce' => wp_create_nonce(modfarm_settings_layout_apply_action($post, $plan)),

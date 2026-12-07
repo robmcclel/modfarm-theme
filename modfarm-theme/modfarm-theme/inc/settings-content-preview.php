@@ -9,6 +9,10 @@ function modfarm_settings_content_preview_plan($post, array $patterns, bool $loc
     $zoned = ($summary['content_state'] ?? '') === 'Zoned';
     $hybrid = str_starts_with((string) ($summary['layout_mode'] ?? ''), 'Hybrid');
     $plan = ['replacements' => [], 'chrome' => [], 'messages' => []];
+    if ($local && $hybrid && function_exists('modfarm_ppb_post_inherits_legacy_hybrid') && $patterns) {
+        $plan['messages'][] = 'Choose the Default layout to apply PPB patterns. Hybrid uses the site header and footer.';
+        return $plan;
+    }
     foreach (['header', 'body', 'footer'] as $zone) {
         if (!isset($patterns[$zone]) || !is_string($patterns[$zone])) continue;
         $slug = $patterns[$zone];
@@ -76,7 +80,19 @@ function modfarm_settings_content_preview_replace(string $content, array $replac
 }
 
 function modfarm_settings_assigned_layout_options(WP_Post $post): array {
-    return ['default' => __('Default', 'modfarm')] + wp_get_theme()->get_page_templates($post, $post->post_type);
+    $templates = wp_get_theme()->get_page_templates($post, $post->post_type);
+    foreach (array_keys($templates) as $slug) {
+        if (str_starts_with($slug, 'archive-')) unset($templates[$slug]);
+    }
+    return ['default' => __('Default (PPB)', 'modfarm')] + $templates;
+}
+
+function modfarm_settings_current_layout_assignment(WP_Post $post): string {
+    if ($post->post_type === 'post' && function_exists('modfarm_ppb_post_inherits_legacy_hybrid')
+        && modfarm_ppb_post_inherits_legacy_hybrid($post->ID)) {
+        return 'legacy-hybrid';
+    }
+    return (string) get_page_template_slug($post) ?: 'default';
 }
 
 /** Validate a template switch or a safe conversion independently of zone replacements. */
@@ -86,13 +102,13 @@ function modfarm_settings_structural_layout_plan($post, string $operation, strin
         return [];
     }
     if ($operation === 'template' && isset(modfarm_settings_assigned_layout_options($post)[$value])
-        && $value !== ((string) get_page_template_slug($post) ?: 'default')) {
+        && $value !== modfarm_settings_current_layout_assignment($post)) {
         return ['template' => $value, 'replacements' => [], 'chrome' => []];
     }
     if ($operation === 'convert' && !modfarm_detect_ppb_zones_in_content($post->post_content)['is_zoned']) {
         $content = modfarm_ppb_build_safe_conversion_markup($post->post_content);
         if ($content !== '') {
-            return ['converted_content' => $content, 'replacements' => [], 'chrome' => []];
+            return ['template' => 'default', 'converted_content' => $content, 'replacements' => [], 'chrome' => []];
         }
     }
     return [];
@@ -151,7 +167,7 @@ add_action('template_redirect', 'modfarm_settings_content_preview_request', 1);
 function modfarm_settings_layout_apply_action($post, array $plan): string {
     return 'modfarm_settings_layout_apply_' . $post->ID . '_' . hash('sha256', serialize([
         $post->post_content, $post->post_modified_gmt, $plan,
-        isset($plan['template']) || isset($plan['converted_content']) ? get_page_template_slug($post) : null,
+        isset($plan['template']) || isset($plan['converted_content']) ? modfarm_settings_current_layout_assignment($post) : null,
         modfarm_ppb_get_local_chrome_override_slug($post->ID, 'header'),
         modfarm_ppb_get_local_chrome_override_slug($post->ID, 'footer'),
     ]));
@@ -179,14 +195,14 @@ function modfarm_ajax_settings_layout_apply(): void {
         wp_send_json_error(['message' => 'The item or layout has changed. Refresh the preview and try again.'], 409);
     }
 
-    if (isset($plan['template'])) {
+    if (isset($plan['template']) && !isset($plan['converted_content'])) {
         if (!update_post_meta($id, '_wp_page_template', $plan['template'])) {
             wp_send_json_error(['message' => 'The template assignment could not be saved.'], 500);
         }
         wp_send_json_success();
     }
     if (isset($plan['converted_content'])) {
-        if (!modfarm_ppb_safe_convert_post_to_zoned($id)) {
+        if (!modfarm_ppb_safe_convert_post_to_zoned($id, $plan['template'])) {
             wp_send_json_error(['message' => 'The content could not be converted.'], 500);
         }
         wp_send_json_success();
