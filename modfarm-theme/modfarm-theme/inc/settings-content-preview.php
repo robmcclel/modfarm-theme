@@ -75,6 +75,29 @@ function modfarm_settings_content_preview_replace(string $content, array $replac
     return serialize_blocks($walk(parse_blocks($content)));
 }
 
+function modfarm_settings_assigned_layout_options(WP_Post $post): array {
+    return ['default' => __('Default', 'modfarm')] + wp_get_theme()->get_page_templates($post, $post->post_type);
+}
+
+/** Validate a template switch or a safe conversion independently of zone replacements. */
+function modfarm_settings_structural_layout_plan($post, string $operation, string $value): array {
+    if (!$post instanceof WP_Post || !in_array($post->post_type, ['page', 'post', 'book'], true)
+        || in_array($post->post_status, ['trash', 'auto-draft'], true)) {
+        return [];
+    }
+    if ($operation === 'template' && isset(modfarm_settings_assigned_layout_options($post)[$value])
+        && $value !== ((string) get_page_template_slug($post) ?: 'default')) {
+        return ['template' => $value, 'replacements' => [], 'chrome' => []];
+    }
+    if ($operation === 'convert' && !modfarm_detect_ppb_zones_in_content($post->post_content)['is_zoned']) {
+        $content = modfarm_ppb_build_safe_conversion_markup($post->post_content);
+        if ($content !== '') {
+            return ['converted_content' => $content, 'replacements' => [], 'chrome' => []];
+        }
+    }
+    return [];
+}
+
 /** Frontend execution is restricted to an authenticated editor and a signed item URL. */
 function modfarm_settings_content_preview_request(): void {
     if (!isset($_GET['mf_settings_preview'])) return;
@@ -88,6 +111,25 @@ function modfarm_settings_content_preview_request(): void {
     if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
     nocache_headers();
     show_admin_bar(false);
+    if (isset($_GET['mf_settings_operation'])) {
+        $post = get_post($id);
+        $operation = is_string($_GET['mf_settings_operation']) ? wp_unslash($_GET['mf_settings_operation']) : '';
+        $value = isset($_GET['mf_settings_value']) && is_string($_GET['mf_settings_value']) ? wp_unslash($_GET['mf_settings_value']) : '';
+        $plan = modfarm_settings_structural_layout_plan($post, $operation, $value);
+        if (!$plan) wp_die('This layout preview is no longer available.', '', ['response' => 409]);
+        if (isset($plan['template'])) {
+            add_filter('get_post_metadata', static function ($result, $post_id, $key, $single) use ($id, $plan) {
+                if ($post_id !== $id || $key !== '_wp_page_template') return $result;
+                return $single ? $plan['template'] : [$plan['template']];
+            }, 10, 4);
+        }
+        if (isset($plan['converted_content'])) {
+            add_filter('the_content', static function ($content) use ($id, $plan) {
+                return get_the_ID() === $id && in_the_loop() && is_main_query() ? $plan['converted_content'] : $content;
+            }, 8);
+        }
+        return;
+    }
     $raw = $_GET['mf_settings_patterns'] ?? '';
     $patterns = is_string($raw) ? json_decode(wp_unslash($raw), true) : [];
     $plan = modfarm_settings_content_preview_plan(get_post($id), is_array($patterns) ? $patterns : [], isset($_GET['mf_settings_local']));
@@ -109,6 +151,7 @@ add_action('template_redirect', 'modfarm_settings_content_preview_request', 1);
 function modfarm_settings_layout_apply_action($post, array $plan): string {
     return 'modfarm_settings_layout_apply_' . $post->ID . '_' . hash('sha256', serialize([
         $post->post_content, $post->post_modified_gmt, $plan,
+        isset($plan['template']) || isset($plan['converted_content']) ? get_page_template_slug($post) : null,
         modfarm_ppb_get_local_chrome_override_slug($post->ID, 'header'),
         modfarm_ppb_get_local_chrome_override_slug($post->ID, 'footer'),
     ]));
@@ -126,9 +169,27 @@ function modfarm_ajax_settings_layout_apply(): void {
     $raw_patterns = $_POST['patterns'] ?? '';
     $patterns = is_string($raw_patterns) ? json_decode(wp_unslash($raw_patterns), true) : null;
     $plan = modfarm_settings_content_preview_plan($post, is_array($patterns) ? $patterns : [], true);
+    $operation = isset($_POST['operation']) && is_string($_POST['operation']) ? wp_unslash($_POST['operation']) : '';
+    if ($operation !== '') {
+        $value = isset($_POST['value']) && is_string($_POST['value']) ? wp_unslash($_POST['value']) : '';
+        $plan = modfarm_settings_structural_layout_plan($post, $operation, $value);
+    }
     $nonce = $_POST['nonce'] ?? '';
-    if (!is_string($nonce) || !wp_verify_nonce(wp_unslash($nonce), modfarm_settings_layout_apply_action($post, $plan))) {
+    if (!$plan || !is_string($nonce) || !wp_verify_nonce(wp_unslash($nonce), modfarm_settings_layout_apply_action($post, $plan))) {
         wp_send_json_error(['message' => 'The item or layout has changed. Refresh the preview and try again.'], 409);
+    }
+
+    if (isset($plan['template'])) {
+        if (!update_post_meta($id, '_wp_page_template', $plan['template'])) {
+            wp_send_json_error(['message' => 'The template assignment could not be saved.'], 500);
+        }
+        wp_send_json_success();
+    }
+    if (isset($plan['converted_content'])) {
+        if (!modfarm_ppb_safe_convert_post_to_zoned($id)) {
+            wp_send_json_error(['message' => 'The content could not be converted.'], 500);
+        }
+        wp_send_json_success();
     }
 
     if ($plan['replacements']) {
