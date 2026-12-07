@@ -926,7 +926,13 @@ function modfarm_ppb_is_hybrid_template_for_post(int $post_id, string $post_type
         return in_array(modfarm_get_collection_layout_mode($post_type), ['hybrid', 'hybrid-sidebar'], true);
     }
 
-    return $post_type === 'post' && ($template_slug === '' || $template_slug === 'default');
+    return $post_type === 'post' && modfarm_ppb_post_inherits_legacy_hybrid($post_id);
+}
+
+/** Keep legacy unassigned posts on their configured Hybrid template until converted. */
+function modfarm_ppb_post_inherits_legacy_hybrid(int $post_id): bool {
+    return (string) get_post_meta($post_id, '_wp_page_template', true) === ''
+        && !modfarm_detect_ppb_zones_for_post($post_id)['is_zoned'];
 }
 
 /**
@@ -974,7 +980,7 @@ add_filter('template_include', function ($template) {
     }
 
     $template_slug = (string) get_page_template_slug($post_id);
-    if ($template_slug !== '' && $template_slug !== 'default' && !in_array($template_slug, modfarm_get_hybrid_singular_template_slugs(), true)) {
+    if (!modfarm_ppb_is_hybrid_template_for_post($post_id, 'post')) {
         return $template;
     }
 

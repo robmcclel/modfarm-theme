@@ -142,7 +142,8 @@ function wp_get_theme() {
 function get_page_template_slug($post) { return $GLOBALS['assigned_template']; }
 function modfarm_detect_ppb_zones_in_content($content) { return ['is_zoned' => str_starts_with($content, '[Header]')]; }
 function modfarm_ppb_build_safe_conversion_markup($content) { return '[Header][Body]' . $content . '[Footer]'; }
-function modfarm_ppb_safe_convert_post_to_zoned($id) {
+function modfarm_ppb_safe_convert_post_to_zoned($id, $template = null) {
+    $GLOBALS['assigned_template'] = $template ?? $GLOBALS['assigned_template'];
     $target = get_post($id);
     $target->post_content = modfarm_ppb_build_safe_conversion_markup($target->post_content);
     return true;
@@ -173,6 +174,6 @@ check($plan['converted_content'] === '[Header][Body]Authored blocks[Footer]' && 
 $expected_action = modfarm_settings_layout_apply_action($target, $plan);
 $_POST = ['sampleId'=>'32','nonce'=>'valid','operation'=>'convert'];
 try { modfarm_ajax_settings_layout_apply(); } catch (RuntimeException $e) {
-    check($e->getCode() === 200 && $target->post_content === $plan['converted_content'] && $assigned_template === $template, 'Applying conversion leaves the template assignment intact');
+    check($e->getCode() === 200 && $target->post_content === $plan['converted_content'] && $assigned_template === 'default', 'Applying conversion assigns Default PPB');
 }
 check(!modfarm_settings_structural_layout_plan($target, 'convert', ''), 'Already-zoned content cannot be converted again');

@@ -432,7 +432,7 @@ function modfarm_ppb_build_safe_conversion_markup(string $original_content): str
  * Existing content is preserved exactly inside Body Zone. Header and Footer
  * zones are created empty so older chrome is not duplicated.
  */
-function modfarm_ppb_safe_convert_post_to_zoned(int $post_id): bool {
+function modfarm_ppb_safe_convert_post_to_zoned(int $post_id, ?string $template = null): bool {
     if ($post_id <= 0) {
         return false;
     }
@@ -457,10 +457,11 @@ function modfarm_ppb_safe_convert_post_to_zoned(int $post_id): bool {
     }
 
     remove_action('save_post', 'modfarm_ppb_sync_slot_payloads_on_save', 20);
-    $result = wp_update_post([
-        'ID' => $post_id,
-        'post_content' => wp_slash($updated_content),
-    ], true);
+    $update = ['ID' => $post_id, 'post_content' => wp_slash($updated_content)];
+    if ($template !== null) {
+        $update['meta_input'] = ['_wp_page_template' => $template];
+    }
+    $result = wp_update_post($update, true);
     add_action('save_post', 'modfarm_ppb_sync_slot_payloads_on_save', 20, 3);
 
     return (bool) $result && !is_wp_error($result);

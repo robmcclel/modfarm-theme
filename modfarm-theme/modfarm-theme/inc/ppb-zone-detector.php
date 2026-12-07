@@ -533,7 +533,11 @@ function modfarm_get_ppb_layout_mode_for_post(int $post_id, string $post_type, a
         return 'Hybrid: No Sidebar';
     }
 
-    if (in_array($post_type, ['post', 'mf_update', 'mf_event', 'modfarm_event'], true)) {
+    if ($post_type === 'post') {
+        return 'Full PPB';
+    }
+
+    if (in_array($post_type, ['mf_update', 'mf_event', 'modfarm_event'], true)) {
         if (!empty($detected['is_zoned'])) {
             return 'Full PPB';
         }
