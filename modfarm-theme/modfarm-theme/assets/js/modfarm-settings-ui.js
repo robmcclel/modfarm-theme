@@ -14,7 +14,8 @@
 
   const tabs = root.querySelectorAll('.mf-tab');
   const panels = root.querySelectorAll('.mf-tab-panel');
-  const storageKey = 'modfarm-settings-active-tab';
+  const starter = root.hasAttribute('data-starter-draft') ? document.querySelector('[data-starter-panel]') : null;
+  const storageKey = starter ? 'modfarm-starter-active-tab' : 'modfarm-settings-active-tab';
   const studio = document.createElement('aside');
   studio.className = 'mf-settings-studio';
   studio.setAttribute('aria-label', 'Site visualizer');
@@ -69,14 +70,18 @@
     form.addEventListener('input', event => {
       if (!event.target.name || !(/^(modfarm_theme_settings|modfarm_site_identity)\[/.test(event.target.name))) return;
       dirty = true;
-      if (saveContext) saveContext.textContent = 'Unsaved changes · Apply to this site when saved.';
+      if (saveContext && !starter) saveContext.textContent = 'Unsaved changes · Apply to this site when saved.';
     });
     form.addEventListener('change', event => {
       if (!event.target.name || !(/^(modfarm_theme_settings|modfarm_site_identity)\[/.test(event.target.name))) return;
       dirty = true;
-      if (saveContext) saveContext.textContent = 'Unsaved changes · Apply to this site when saved.';
+      if (saveContext && !starter) saveContext.textContent = 'Unsaved changes · Apply to this site when saved.';
     });
-    form.addEventListener('submit', () => { dirty = false; });
+    form.addEventListener('submit', event => {
+      dirty = false;
+      if (starter) event.preventDefault();
+    });
+    starter?.querySelector('.mfc-starter-form')?.addEventListener('submit', () => { dirty = false; });
     window.addEventListener('beforeunload', event => {
       if (!dirty) return;
       event.preventDefault();
@@ -217,8 +222,8 @@
     const layoutTabs = root.querySelector('.mf-ppb-layout-tabs');
     const choices = {design:[['branding','Branding'],['colors','Colors'],['fonts','Fonts']],function:[['navigation','Navigation'],['book-presentation','Book cards'],['marketing','Integrations'],['site-basics','Site sizing']]};
     const remembered = {design:'colors',function:'navigation'};
-    let category = 'design';
-    const routeKey = 'modfarm-settings-section-v2';
+    let category = starter ? 'starter' : 'design';
+    const routeKey = starter ? 'modfarm-starter-section-v2' : 'modfarm-settings-section-v2';
     function selectSection(section) {
       remembered[category] = section;
       const design = category === 'design';
@@ -237,6 +242,12 @@
       primary.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.category === value)));
       secondary.querySelectorAll('[data-section]').forEach(button => button.remove());
       layoutTabs.hidden = value !== 'layout';
+      if (starter) {
+        starter.hidden = value !== 'starter';
+        workspace.hidden = value === 'starter';
+        secondary.hidden = value === 'starter';
+        if (value === 'starter') return;
+      }
       if (value === 'layout') { secondary.appendChild(layoutTabs); activate('page-layouts'); }
       else {
         choices[value].forEach(([id,label]) => {
@@ -246,7 +257,9 @@
         selectSection(remembered[value]);
       }
     }
-    [['design','Design'],['layout','Layout'],['function','Function']].forEach(([id,label]) => {
+    const categories = [['design','Design'],['layout','Layout'],['function','Function']];
+    if (starter) categories.unshift(['starter','Starter']);
+    categories.forEach(([id,label]) => {
       const button = document.createElement('button'); button.type = 'button'; button.dataset.category = id; button.textContent = label;
       button.addEventListener('click', () => selectCategory(id)); primary.appendChild(button);
     });
@@ -268,7 +281,7 @@
         if (choices[category] && choices[category].some(item => item[0] === saved.section)) remembered[category] = saved.section;
       }
     } catch (e) {}
-    if (openIntegrations) {
+    if (openIntegrations && !starter) {
       category = 'function';
       remembered.function = 'marketing';
     }
@@ -954,7 +967,7 @@
       resetLocalFields();
       queueRefresh(0);
     });
-    applyButton?.addEventListener('click', async () => {
+    if (!starter) applyButton?.addEventListener('click', async () => {
       if (!receipt || applying) return;
       if (receipt.confirm && !window.confirm(applyButton.textContent +
         '? Blocks outside matching Content Slots in the previewed zones may be replaced.')) return;
@@ -1808,14 +1821,14 @@
     confirmInput.addEventListener('change', () => {
       applyButton.disabled = !confirmInput.checked;
     });
-    applyButton.addEventListener('click', runExecution);
+    if (!starter) applyButton.addEventListener('click', runExecution);
   }
 
   if (safeConvertConfirmInput && safeConvertApplyButton) {
     safeConvertConfirmInput.addEventListener('change', () => {
       safeConvertApplyButton.disabled = !safeConvertConfirmInput.checked;
     });
-    safeConvertApplyButton.addEventListener('click', runSafeConvertExecution);
+    if (!starter) safeConvertApplyButton.addEventListener('click', runSafeConvertExecution);
   }
 
   populatePatternSelect();

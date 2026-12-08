@@ -1126,3 +1126,9 @@
 .mf-theme-visualizer__hero { border-left:8px solid var(--mf-preview-primary,#94a3b8); }
 .mf-book-visualizer [hidden] { display:none !important; }
 .mf-book-visualizer[data-shadow="emboss"] .mf-book-visualizer__media { background:#f3f6f9; }
+
+.modfarm-settings-shell[data-starter-draft] .mf-settings-workspace[hidden],
+.modfarm-settings-shell[data-starter-draft] .mf-settings-subnav[hidden],
+.mfc-starter-build-panel[hidden] {
+    display: none !important;
+}
