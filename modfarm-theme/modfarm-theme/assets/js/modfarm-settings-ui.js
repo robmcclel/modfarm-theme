@@ -670,7 +670,13 @@
       new FormData(form).forEach((value,name) => {
         const profile = name.match(/^modfarm_theme_settings\[navigation_profiles\]\[(header|footer)\]\[(\w+)\]$/);
         const field = name.match(/^modfarm_theme_settings\[(\w+)\]$/);
-        if (profile) { settings.navigation_profiles ||= {}; settings.navigation_profiles[profile[1]] ||= {}; settings.navigation_profiles[profile[1]][profile[2]] = value; }
+        if (profile) {
+          settings.navigation_profiles ||= {};
+          settings.navigation_profiles[profile[1]] ||= {};
+          // The preview runs on the managing site. Source menu IDs are only resolved during the build.
+          const sourceMenu = starter && ['leftMenu', 'rightMenu'].includes(profile[2]);
+          settings.navigation_profiles[profile[1]][profile[2]] = sourceMenu ? '0' : value;
+        }
         else if (field) settings[field[1]] = value;
       });
       const identity = {};

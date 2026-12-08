@@ -47,12 +47,16 @@ function modfarm_resolve_navigation_attributes($attributes) {
     }
     return $attributes;
 }
-function modfarm_navigation_profiles_field() {
+function modfarm_navigation_profiles_field(?array $source_menus = null) {
     $options = get_option('modfarm_theme_settings', []);
     $profiles = modfarm_sanitize_navigation_profiles($options['navigation_profiles'] ?? []);
     $menus = [0 => 'Select a menu'];
-    foreach (wp_get_nav_menus() as $menu) $menus[$menu->term_id] = $menu->name;
-    echo '<p class="description">Enable a shared profile to apply navigation across all content types and archives. Individual Nav blocks can choose “Use this block’s settings” for exceptions. Menu links are edited in Appearance → Menus. Footer blocks do not display branding.</p>';
+    if ($source_menus === null) {
+        foreach (wp_get_nav_menus() as $menu) $menus[$menu->term_id] = $menu->name;
+    } else {
+        $menus += $source_menus;
+    }
+    echo '<p class="description">Enable a shared profile to apply navigation across all content types and archives. Individual Nav blocks can choose “Use this block’s settings” for exceptions. ' . ($source_menus === null ? 'Menu links are edited in Appearance → Menus.' : 'Choose menus from the source site. The build copies links to assigned pages and external links.') . ' Footer blocks do not display branding.</p>';
     $sections = [
         ['shared', 'Shared Navigation', 'Choose which navigation profiles apply across the site.', [['header','enabled'], ['footer','enabled']]],
         ['main', 'Main Site Navigation', 'Select the menus, arrangement, site title or image, and search behavior for the main header.', array_map(static function ($key) { return ['header', $key]; }, ['layoutType','leftMenu','rightMenu','simpleAlign','centerContent','searchMode','showDescriptions','coverWidth','iconSize','imageGap','dropdownWidth'])],

@@ -3227,7 +3227,7 @@ function modfarm_render_settings_page(array $draft = []) {
                                     <!-- Navigation -->
                                     <div class="mf-settings-group">
                                         <h3 class="mf-group-title">Shared navigation</h3>
-<?php if (!$is_draft) modfarm_navigation_profiles_field(); ?>
+<?php modfarm_navigation_profiles_field($is_draft ? ($draft['source_menus'] ?? []) : null); ?>
 <h3 class="mf-group-title">Navigation appearance</h3>
 <table class="form-table mf-form-table"><tr><th scope="row">Navigation Font</th><td><?php modfarm_font_dropdown(['id'=>'nav_font']); ?></td></tr></table>
                                         <table class="form-table mf-form-table">
