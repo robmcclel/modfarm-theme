@@ -974,7 +974,7 @@
       resetLocalFields();
       queueRefresh(0);
     });
-    if (!starter) applyButton?.addEventListener('click', async () => {
+    if (!root.hasAttribute('data-starter-draft')) applyButton?.addEventListener('click', async () => {
       if (!receipt || applying) return;
       if (receipt.confirm && !window.confirm(applyButton.textContent +
         '? Blocks outside matching Content Slots in the previewed zones may be replaced.')) return;
