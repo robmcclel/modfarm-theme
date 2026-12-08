@@ -2823,7 +2823,7 @@ function modfarm_add_settings_page() {
         'ModFarm Settings',
         'edit_theme_options',
         'modfarm_theme_settings',
-        'modfarm_render_settings_page'
+        static function () { modfarm_render_settings_page(); }
     );
 }
 add_action('admin_menu', 'modfarm_add_settings_page');

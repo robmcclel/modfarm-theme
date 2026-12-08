@@ -48,5 +48,25 @@ const navHtml=process.env.MFS_NAV_FIXTURE ? fs.readFileSync(process.env.MFS_NAV_
  assert.equal(await page.locator('.mf-settings-help').count(),3);
 
  console.log('PASS settings assembly, branding/fonts grouping, navigation sections, Hybrid submission, help, and no runtime errors');
+ const starterHtml=execFileSync('php',[path.join(__dirname,'settings-review-fixture.php'),'--starter'],{encoding:'utf8'});
+ const starter=await browser.newPage({viewport:{width:1600,height:1100}});
+ const starterErrors=[];
+ starter.on('pageerror', error=>starterErrors.push(error.message));
+ await starter.setContent(starterHtml);
+ await starter.addStyleTag({path:root+'/assets/css/modfarm-settings-ui.css'});
+ await starter.addScriptTag({path:root+'/assets/js/modfarm-visualizer.js'});
+ await starter.addScriptTag({path:root+'/assets/js/modfarm-settings-ui.js'});
+ assert.deepEqual(await starter.locator('.mf-settings-categories button').allTextContents(),['Starter','Design','Layout','Function']);
+ assert.equal(await starter.locator('[data-starter-panel]').isVisible(),true);
+ assert.equal(await starter.locator('.mf-settings-workspace').isVisible(),false);
+ assert.equal(await starter.locator('.mf-legacy-tabs').isVisible(),false);
+ await starter.locator('[data-category="design"]').click();
+ assert.deepEqual(await starter.locator('.mf-settings-subnav button').allTextContents(),['Branding','Colors','Fonts']);
+ assert.equal(await starter.locator('.mf-settings-workspace').isVisible(),true);
+ assert.equal(await starter.locator('[data-starter-panel]').isVisible(),false);
+ await starter.locator('[data-category="function"]').click();
+ assert.equal(await starter.locator('#mf-tab-navigation').isVisible(),true);
+ assert.deepEqual(starterErrors,[]);
+ console.log('PASS Site Starter shares Settings categories and keeps its own build panel');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
