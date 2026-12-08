@@ -198,8 +198,9 @@
     bookMain.querySelectorAll('.modfarm-color-field').forEach(control => {
       const row = control.closest('tr'); if (row) bookColors.body.appendChild(row);
     });
-    const navFont = settingControl('nav_font');
-    if (navFont && navFont.closest('tr') && settingControl('heading_font').closest('.mf-settings-group')) settingControl('heading_font').closest('.mf-settings-group').querySelector('tbody').appendChild(navFont.closest('tr'));
+    const navFontRow = settingControl('nav_font')?.closest('tr');
+    const fontTable = settingControl('heading_font')?.closest('.mf-settings-group')?.querySelector('tbody');
+    if (navFontRow && fontTable) fontTable.appendChild(navFontRow);
     bookMain.querySelectorAll(':scope > .mf-settings-group').forEach(group => {
       if (!group.querySelector('input,select,textarea')) group.hidden = true;
     });
@@ -311,14 +312,20 @@
     const navigation = root.querySelector('#mf-tab-navigation .mf-panel-inner');
     const footer = navigation.querySelector('[data-nav-section="footer"]');
     ['footer_nav_mode','footer_nav_transparent'].forEach(id => { const input = settingControl(id); if (input && footer) footer.querySelector('tbody').append(input.closest('tr')); });
-    if (footer) { const mode = settingControl('footer_nav_mode'); footer.querySelector('tbody').prepend(mode.closest('tr')); }
+    const footerMode = settingControl('footer_nav_mode')?.closest('tr');
+    if (footer && footerMode) footer.querySelector('tbody')?.prepend(footerMode);
     const navGroup = navigation.querySelector('.mf-settings-group');
-    navGroup.querySelector(':scope > .mf-group-title')?.remove();
-    navigation.querySelectorAll('.mf-nav-section').forEach(section => { section.classList.add('mf-settings-group'); navigation.insertBefore(section, navGroup); });
-    const mainNav = navigation.querySelector('[data-nav-section="main"] tbody');
-    ['nav_padding','nav_logo_max_width','nav_logo_max_height','nav_icon_max_width','nav_icon_max_height','nav_brand_gap','nav_transparent'].forEach(id => { const input = settingControl(id); if(input) mainNav.append(input.closest('tr')); });
+    const navSections = navigation.querySelectorAll('.mf-nav-section');
+    if (navSections.length) navGroup.querySelector(':scope > .mf-group-title')?.remove();
+    navSections.forEach(section => { section.classList.add('mf-settings-group'); navigation.insertBefore(section, navGroup); });
+    // Draft builds omit site-specific menu profiles. Keep the appearance
+    // controls in the same group even when there is no profile table.
+    const mainNav = navigation.querySelector('[data-nav-section="main"] tbody') ||
+      navGroup.querySelector('tbody');
+    ['nav_padding','nav_logo_max_width','nav_logo_max_height','nav_icon_max_width','nav_icon_max_height','nav_brand_gap','nav_transparent'].forEach(id => { const input = settingControl(id); if (input && mainNav) mainNav.append(input.closest('tr')); });
     // Preserve unused footer profile fields without leaving an empty section.
-    navGroup.querySelectorAll('input[type="hidden"]').forEach(input => navigation.querySelector('[data-nav-section="shared"]').append(input));
+    const sharedNav = navigation.querySelector('[data-nav-section="shared"]');
+    if (sharedNav) navGroup.querySelectorAll('input[type="hidden"]').forEach(input => sharedNav.append(input));
     if (!navGroup.querySelector('input,select,textarea')) navGroup.remove();
     const postTemplate = settingControl('default_post_template');
     const postPanel = root.querySelector('.mf-ppb-layout-panel[data-ppb-layout-type="post"]');
