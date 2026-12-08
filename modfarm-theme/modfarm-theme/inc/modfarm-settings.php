@@ -2472,8 +2472,8 @@ add_action('wp_ajax_modfarm_ppb_apply_all_process_run', 'modfarm_ajax_ppb_apply_
 /**
  * Sanitization: keep as-is, just aware of all keys.
  */
-function modfarm_sanitize_settings($settings) {
-    modfarm_save_collection_ppb_settings_from_request();
+function modfarm_sanitize_settings($settings, bool $save_site = true) {
+    if ($save_site) modfarm_save_collection_ppb_settings_from_request();
 
     $allowed_keys = [
         'primary_color',
@@ -2718,7 +2718,7 @@ function modfarm_sanitize_settings($settings) {
     foreach ((array) get_option('modfarm_theme_settings', []) as $key => $value) {
         if (preg_match('/^archive_(header|body|footer)_pattern/', $key) && !array_key_exists($key, $clean) && is_string($value)) $clean[$key] = $value;
     }
-    $clean['navigation_profiles'] = modfarm_sanitize_navigation_profiles($settings['navigation_profiles'] ?? []);
+    if ($save_site) $clean['navigation_profiles'] = modfarm_sanitize_navigation_profiles($settings['navigation_profiles'] ?? []);
     return $clean;
 }
 
@@ -3121,13 +3121,18 @@ add_action('enqueue_block_assets', 'modfarm_enqueue_custom_font_faces_for_block_
 /**
  * New tabbed ModFarm Settings UI.
  */
-function modfarm_render_settings_page() {
+function modfarm_settings_supports_starter(): bool {
+    return true;
+}
+
+function modfarm_render_settings_page(array $draft = []) {
+    $is_draft = !empty($draft['form_id']);
     $option_group = 'modfarm_theme_settings_group';
     $option_name  = 'modfarm_theme_settings';
     $opts         = get_option($option_name, []);
     ?>
     <div class="wrap modfarm-settings-wrap">
-        <h1 class="wp-heading-inline">ModFarm Settings</h1>
+        <h1 class="wp-heading-inline"><?php echo $is_draft ? 'Site Starter' : 'ModFarm Settings'; ?></h1>
 
         <?php if (!empty($_GET['mf_font_status'])) : ?>
             <?php
@@ -3139,22 +3144,28 @@ function modfarm_render_settings_page() {
             </div>
         <?php endif; ?>
 
+        <?php if (!$is_draft) : ?>
         <form id="modfarm-font-upload-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" enctype="multipart/form-data">
             <input type="hidden" name="action" value="modfarm_upload_custom_font">
             <?php wp_nonce_field('modfarm_upload_custom_font'); ?>
         </form>
 
         <?php do_action('modfarm_integration_settings_forms'); ?>
+        <?php endif; ?>
 
-        <form method="post" action="options.php" class="modfarm-settings-form">
-            <?php settings_fields($option_group); ?>
+        <form method="post" action="<?php echo esc_url($is_draft ? admin_url('admin-post.php') : admin_url('options.php')); ?>" class="modfarm-settings-form">
+            <?php if (!$is_draft) settings_fields($option_group); ?>
 
 			<div class="mf-settings-actions" role="region" aria-label="Settings actions">
-				<span class="mf-settings-actions__context">Changes apply to this site.</span>
-				<?php submit_button(__('Save Changes', 'modfarm'), 'primary', 'submit', false); ?>
+				<span class="mf-settings-actions__context"><?php echo $is_draft ? 'Changes apply to the new site when it is created.' : 'Changes apply to this site.'; ?></span>
+                <?php if ($is_draft) : ?>
+                    <button type="submit" form="<?php echo esc_attr($draft['form_id']); ?>" class="button button-primary">Create site</button>
+                <?php else : ?>
+                    <?php submit_button(__('Save Changes', 'modfarm'), 'primary', 'submit', false); ?>
+                <?php endif; ?>
 			</div>
 
-            <div class="modfarm-settings-shell" data-site-url="<?php echo esc_url(home_url('/')); ?>">
+            <div class="modfarm-settings-shell" data-site-url="<?php echo esc_url($is_draft ? $draft['site_url'] : home_url('/')); ?>"<?php if ($is_draft) echo ' data-starter-draft'; ?>>
 
                 <!-- Top-level tabs -->
 				<input class="mf-tab-control" type="radio" name="modfarm_settings_active_tab" id="mf-tab-control-site-basics" value="site-basics" checked>
@@ -3212,7 +3223,7 @@ function modfarm_render_settings_page() {
                                     <!-- Navigation -->
                                     <div class="mf-settings-group">
                                         <h3 class="mf-group-title">Shared navigation</h3>
-<?php modfarm_navigation_profiles_field(); ?>
+<?php if (!$is_draft) modfarm_navigation_profiles_field(); ?>
 <h3 class="mf-group-title">Navigation appearance</h3>
 <table class="form-table mf-form-table"><tr><th scope="row">Navigation Font</th><td><?php modfarm_font_dropdown(['id'=>'nav_font']); ?></td></tr></table>
                                         <table class="form-table mf-form-table">
@@ -3451,7 +3462,7 @@ function modfarm_render_settings_page() {
                                     <div class="mf-settings-group" data-design-section="branding">
                                         <h3 class="mf-group-title">Site identity</h3>
                                         <p class="description">Set the name and images readers recognize across your site.</p>
-                                        <?php modfarm_site_identity_fields(); ?>
+                                        <?php if (!$is_draft) modfarm_site_identity_fields(); else echo '<p>Set the site name in Starter. The source site supplies the initial logo and icon.</p>'; ?>
                                     </div>
                                     <!-- Colors -->
                                     <div class="mf-settings-group">
@@ -3469,7 +3480,18 @@ function modfarm_render_settings_page() {
                                         </table>
                                     </div>
 
-                                    <?php modfarm_hero_settings_fields(); ?>
+                                    <?php if (!$is_draft) : ?>
+                                        <?php modfarm_hero_settings_fields(); ?>
+                                    <?php elseif (function_exists('modfarm_hero_presentation_options')) : ?>
+                                        <div class="mf-settings-group" data-design-section="branding">
+                                            <h3 class="mf-group-title">Hero Presentation</h3>
+                                            <?php $hero_choices = modfarm_hero_presentation_options(); ?>
+                                            <label for="mf-hero-edge-preset">Hero / Cover gradation</label>
+                                            <?php modfarm_select_field(['id' => 'hero_edge_preset', 'options' => $hero_choices['presets']]); ?>
+                                            <label for="mf-hero-edge-color">Fade / border color</label>
+                                            <?php modfarm_select_field(['id' => 'hero_edge_color', 'options' => $hero_choices['colors']]); ?>
+                                        </div>
+                                    <?php endif; ?>
 
                                     <!-- Fonts -->
                                     <div class="mf-settings-group">
@@ -3500,6 +3522,7 @@ function modfarm_render_settings_page() {
                                         </table>
                                     </div>
 
+                                    <?php if (!$is_draft) : ?>
                                     <div class="mf-settings-group">
                                         <h3 class="mf-group-title">Upload Custom Font</h3>
                                         <p class="description">Install a local WOFF2, WOFF, TTF, or OTF face. It will appear in the ModFarm font pickers above and in block typography controls. Add each weight or italic face separately under the same family name.</p>
@@ -3538,6 +3561,7 @@ function modfarm_render_settings_page() {
                                             </tbody>
                                         </table>
                                     </div>
+                                    <?php endif; ?>
 
                                 </div>
 
@@ -4092,6 +4116,7 @@ function modfarm_render_settings_page() {
                                         <?php endforeach; ?>
                                     <?php endif; ?>
 
+                                    <?php if (!$is_draft) : ?>
                                     <div class="mf-settings-group">
                                         <h3 class="mf-group-title mf-major-title">PPB Apply All</h3>
                                         <p class="description">
@@ -4185,6 +4210,7 @@ function modfarm_render_settings_page() {
                                             <?php echo modfarm_render_ppb_run_log_markup(); ?>
                                         </div>
                                     </div>
+                                    <?php endif; ?>
                                 </div>
 
                                 <aside class="mf-settings-preview mf-ppb-visualizer" id="mf-ppb-visualizer">
@@ -4280,7 +4306,7 @@ function modfarm_render_settings_page() {
                                             </tbody>
                                         </table>
                                     </div>
-                                    <?php do_action('modfarm_integration_settings'); ?>
+                                    <?php if (!$is_draft) do_action('modfarm_integration_settings'); ?>
                                 </div>
                             </div>
                         </div>
@@ -4289,7 +4315,7 @@ function modfarm_render_settings_page() {
                 </div><!-- .mf-tab-panels -->
             </div><!-- .modfarm-settings-shell -->
 
-            <?php submit_button(__('Save Changes', 'modfarm')); ?>
+            <?php if (!$is_draft) submit_button(__('Save Changes', 'modfarm')); ?>
         </form>
         <?php
         // Some admin asset optimizers have been observed to retain the settings
@@ -4325,7 +4351,7 @@ function modfarm_admin_enqueue_scripts($hook) {
     // hook suffix (for example, from appearance_page_* to settings_page_*).
     // The page slug is the stable identity and must remain the asset gate.
     $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
-    if ($page !== 'modfarm_theme_settings') {
+    if ($page !== 'modfarm_theme_settings' && !($page === 'mfc-site-starter' && class_exists('MFC_Site_Starter') && MFC_Site_Starter::allowed())) {
         return;
     }
 
