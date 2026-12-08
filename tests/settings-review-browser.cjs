@@ -68,7 +68,8 @@ const navHtml=process.env.MFS_NAV_FIXTURE ? fs.readFileSync(process.env.MFS_NAV_
  assert.equal(await starter.locator('#mf-tab-navigation').isVisible(),true);
  assert.deepEqual(await starter.locator('#mf-tab-navigation [data-nav-section] > summary').allTextContents(),
      ['Shared Navigation','Main Site Navigation','Mobile Navigation','Footer Navigation']);
- assert.equal(await starter.locator('#mf-nav-header-leftMenu option').count(),1);
+ assert.deepEqual(await starter.locator('#mf-nav-header-leftMenu option').allTextContents(),
+     ['Select a menu', 'Assigned pages (generated menu)']);
  assert.deepEqual(starterErrors,[]);
  console.log('PASS Site Starter shares Settings categories and keeps its own build panel');
  await browser.close();
