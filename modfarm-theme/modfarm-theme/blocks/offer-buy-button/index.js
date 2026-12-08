@@ -13,6 +13,7 @@
   ];
 
   const displayOptions = [
+    { label: __('Automatic', 'modfarm'), value: 'auto' },
     { label: __('Single button', 'modfarm'), value: 'single' },
     { label: __('Sibling button cluster', 'modfarm'), value: 'sibling_cluster' }
   ];
@@ -33,10 +34,11 @@
             { title: __('Button', 'modfarm'), initialOpen: true },
             el(SelectControl, {
               label: __('Display', 'modfarm'),
-              value: attributes.displayMode || 'single',
+              value: attributes.displayMode || 'auto',
               options: displayOptions,
+              help: __('Automatic shows a sibling group when other editions are available, otherwise a single Buy button.', 'modfarm'),
               onChange: function (value) {
-                setAttributes({ displayMode: value || 'single' });
+                setAttributes({ displayMode: value || 'auto' });
               }
             }),
             el(TextControl, {
@@ -46,7 +48,7 @@
                 setAttributes({ label: value });
               }
             }),
-            attributes.displayMode === 'sibling_cluster' &&
+            attributes.displayMode !== 'single' &&
               el(TextControl, {
                 label: __('Cluster heading', 'modfarm'),
                 value: attributes.clusterHeading || '',
@@ -168,3 +170,4 @@
     }
   });
 })(window.wp);
+
