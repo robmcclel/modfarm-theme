@@ -3157,9 +3157,13 @@ function modfarm_render_settings_page(array $draft = []) {
             <?php if (!$is_draft) settings_fields($option_group); ?>
 
 			<div class="mf-settings-actions" role="region" aria-label="Settings actions">
-				<span class="mf-settings-actions__context"><?php echo $is_draft ? 'Changes apply to the new site when it is created.' : 'Changes apply to this site.'; ?></span>
+				<span class="mf-settings-actions__context"><?php echo $is_draft ? 'Start with your source and pages. You can switch tabs without saving. Create site uses the selections currently on screen.' : 'Changes apply to this site.'; ?></span>
                 <?php if ($is_draft) : ?>
-                    <button type="submit" form="<?php echo esc_attr($draft['form_id']); ?>" class="button button-primary">Create site</button>
+                    <div class="mf-starter-actions">
+                    <span data-starter-save-status role="status"><?php echo !empty($draft['selections_saved']) ? 'Saved selections restored.' : ''; ?></span>
+                    <button type="button" class="button" data-starter-save disabled>Save Selections</button>
+                    <button type="submit" form="<?php echo esc_attr($draft['form_id']); ?>" class="button button-primary"<?php if (isset($draft['source_ready']) && !$draft['source_ready']) echo ' disabled'; ?>>Create site</button>
+                    </div>
                 <?php else : ?>
                     <?php submit_button(__('Save Changes', 'modfarm'), 'primary', 'submit', false); ?>
                 <?php endif; ?>
