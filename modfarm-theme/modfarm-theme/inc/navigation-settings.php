@@ -49,14 +49,15 @@ function modfarm_resolve_navigation_attributes($attributes) {
 }
 function modfarm_navigation_profiles_field(?array $source_menus = null) {
     $options = get_option('modfarm_theme_settings', []);
-    $profiles = modfarm_sanitize_navigation_profiles($options['navigation_profiles'] ?? []);
+    $stored_profiles = $options['navigation_profiles'] ?? [];
+    $profiles = modfarm_sanitize_navigation_profiles($stored_profiles);
     $menus = [0 => 'Select a menu'];
     if ($source_menus === null) {
         foreach (wp_get_nav_menus() as $menu) $menus[$menu->term_id] = $menu->name;
     } else {
-        $menus += $source_menus;
+        $menus += ['starter-pages' => 'Assigned pages (generated menu)'] + $source_menus;
     }
-    echo '<p class="description">Enable a shared profile to apply navigation across all content types and archives. Individual Nav blocks can choose “Use this block’s settings” for exceptions. ' . ($source_menus === null ? 'Menu links are edited in Appearance → Menus.' : 'Choose menus from the source site. The build copies links to assigned pages and external links.') . ' Footer blocks do not display branding.</p>';
+    echo '<p class="description">Enable a shared profile to apply navigation across all content types and archives. Individual Nav blocks can choose “Use this block’s settings” for exceptions. ' . ($source_menus === null ? 'Menu links are edited in Appearance → Menus.' : 'Choose a source menu or generate one from Page Assignments. Source menus carry over links to assigned pages and external links.') . ' Footer blocks do not display branding.</p>';
     $sections = [
         ['shared', 'Shared Navigation', 'Choose which navigation profiles apply across the site.', [['header','enabled'], ['footer','enabled']]],
         ['main', 'Main Site Navigation', 'Select the menus, arrangement, site title or image, and search behavior for the main header.', array_map(static function ($key) { return ['header', $key]; }, ['layoutType','leftMenu','rightMenu','simpleAlign','centerContent','searchMode','showDescriptions','coverWidth','iconSize','imageGap','dropdownWidth'])],
@@ -71,6 +72,9 @@ function modfarm_navigation_profiles_field(?array $source_menus = null) {
             $name = 'modfarm_theme_settings[navigation_profiles][' . $mode . '][' . $key . ']';
             $id = 'mf-nav-' . $mode . '-' . $key;
             $value = $profiles[$mode][$key];
+            if ($source_menus !== null && $type === 'menu' && ($stored_profiles[$mode][$key] ?? null) === 'starter-pages') {
+                $value = 'starter-pages';
+            }
             echo '<tr><th scope="row"><label for="' . esc_attr($id) . '">' . esc_html($label) . '</label></th><td>';
             if ($type === 'bool') {
                 echo '<input type="hidden" name="' . esc_attr($name) . '" value="0"><input type="checkbox" id="' . esc_attr($id) . '" name="' . esc_attr($name) . '" value="1" ' . checked($value,true,false) . '>';
