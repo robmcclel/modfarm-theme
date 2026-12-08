@@ -604,11 +604,30 @@ function modfarm_text_field($args) {
     echo '<input type="text" id="mf-' . esc_attr(str_replace('_', '-', $id)) . '" name="modfarm_theme_settings[' . esc_attr($id) . ']" value="' . esc_attr($value) . '" />';
 }
 
+function modfarm_global_color_fields(): array {
+    return [
+        'primary_color'     => 'Primary Color',
+        'secondary_color'   => 'Secondary Color',
+        'background_color'  => 'Site Background Color',
+        'header_text_color' => 'Header Text Color',
+        'body_text_color'   => 'Body Text Color',
+        'link_color'        => 'Link Color',
+        'button_color'      => 'Button Background Color',
+        'button_text_color' => 'Button Text Color',
+    ];
+}
+
 function modfarm_color_field($args) {
     $id = $args['id'];
     $options = get_option('modfarm_theme_settings');
-    $value = $options[$id] ?? '';
-    echo '<input type="text" class="modfarm-color-field" name="modfarm_theme_settings[' . esc_attr($id) . ']" value="' . esc_attr($value) . '" />';
+    $value = $args['value'] ?? ($options[$id] ?? '');
+    $name = $args['name'] ?? 'modfarm_theme_settings[' . $id . ']';
+    echo '<input type="text" class="modfarm-color-field" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"';
+    if (isset($args['label'])) echo ' aria-label="' . esc_attr($args['label']) . '"';
+    if (isset($args['source_color'])) {
+        echo ' data-color="' . esc_attr($id) . '" data-source-color="' . esc_attr($args['source_color']) . '"';
+    }
+    echo ' />';
 }
 
 function modfarm_select_field($args) {
@@ -3440,17 +3459,7 @@ function modfarm_render_settings_page() {
                                         <table class="form-table mf-form-table">
                                             <tbody>
                                             <?php
-                                            $color_fields = [
-                                                'primary_color'     => 'Primary Color',
-                                                'secondary_color'   => 'Secondary Color',
-                                                'background_color'  => 'Site Background Color',
-                                                'header_text_color' => 'Header Text Color',
-                                                'body_text_color'   => 'Body Text Color',
-                                                'link_color'        => 'Link Color',
-                                                'button_color'      => 'Button Background Color',
-                                                'button_text_color' => 'Button Text Color',
-                                            ];
-                                            foreach ($color_fields as $field_id => $label) : ?>
+                                            foreach (modfarm_global_color_fields() as $field_id => $label) : ?>
                                                 <tr>
                                                     <th scope="row"><label><?php echo esc_html($label); ?></label></th>
                                                     <td><?php modfarm_color_field(['id' => $field_id]); ?></td>
