@@ -83,7 +83,7 @@
     });
     starter?.querySelector('.mfc-starter-form')?.addEventListener('submit', () => { dirty = false; });
     window.addEventListener('beforeunload', event => {
-      if (!dirty) return;
+      if (!dirty || root.closest('.mfc-starter-v3')) return;
       event.preventDefault();
       event.returnValue = '';
     });
