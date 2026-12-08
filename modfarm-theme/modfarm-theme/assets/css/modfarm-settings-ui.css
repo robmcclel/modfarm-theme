@@ -1132,3 +1132,17 @@
 .mfc-starter-build-panel[hidden] {
     display: none !important;
 }
+
+.mf-starter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.mf-starter-actions [role="status"] {
+    color: #50575e;
+}
+.mf-starter-actions [role="status"]:empty {
+    display: none;
+}
