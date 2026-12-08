@@ -16,12 +16,27 @@ function modfarm_render_offer_buy_button_block($attributes = [], $content = '', 
     if ($type === 'inherit') {
         $type = 'primary';
     }
-    $display_mode = isset($attributes['displayMode']) && in_array($attributes['displayMode'], ['single', 'sibling_cluster'], true)
+    $display_mode = isset($attributes['displayMode']) && in_array($attributes['displayMode'], ['auto', 'single', 'sibling_cluster'], true)
         ? $attributes['displayMode']
-        : 'single';
+        : 'auto';
     $cluster_heading = isset($attributes['clusterHeading']) && is_string($attributes['clusterHeading'])
         ? $attributes['clusterHeading']
         : 'View All Available Formats & Editions';
+
+    // Use the same Offer context and published format group as Store's renderer.
+    // Explicit single/cluster choices remain overrides for existing layouts.
+    if ($display_mode === 'auto' && $offer_id > 0
+        && is_callable(['ModFarm_Store_Offer_Helpers', 'get_format_group'])
+        && is_callable(['ModFarm_Store_Format_Render', 'group'])) {
+        $group_offer_id = is_singular('mf_offer') ? absint(get_queried_object_id()) : $offer_id;
+        $formats = ModFarm_Store_Offer_Helpers::get_format_group(['current_offer_id' => $group_offer_id]);
+        $format_ids = array_unique(array_map(static function ($format) {
+            return absint($format['offer_id'] ?? 0);
+        }, $formats));
+        if (in_array($group_offer_id, $format_ids, true) && count(array_filter($format_ids)) > 1) {
+            $display_mode = 'sibling_cluster';
+        }
+    }
 
     if ($display_mode === 'sibling_cluster') {
         if ($offer_id <= 0 || !class_exists('ModFarm_Store_Format_Render')) {
@@ -145,3 +160,4 @@ function modfarm_offer_buy_button_checkout_notice() {
     return '<div class="mfs-offer-buy-button__notice" role="alert">' . esc_html($message) . '</div>';
 }
 }
+

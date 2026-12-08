@@ -9,7 +9,7 @@
   "usesContext": ["postId", "postType"],
   "attributes": {
     "offerId": { "type": "number", "default": 0 },
-    "displayMode": { "type": "string", "default": "single" },
+    "displayMode": { "type": "string", "default": "auto" },
     "label": { "type": "string", "default": "Buy Now" },
     "clusterHeading": { "type": "string", "default": "View All Available Formats & Editions" },
     "alignment": { "type": "string", "default": "left" },
@@ -29,3 +29,4 @@
     "html": false
   }
 }
+

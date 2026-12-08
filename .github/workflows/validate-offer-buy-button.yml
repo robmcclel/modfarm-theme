@@ -1,0 +1,20 @@
+name: Validate Offer Buy Button
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  display:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP syntax
+        run: php -l modfarm-theme/modfarm-theme/blocks/offer-buy-button/render.php
+      - name: Editor syntax
+        run: node --check modfarm-theme/modfarm-theme/blocks/offer-buy-button/index.js
+      - name: Automatic display and manual overrides
+        run: |
+          php tests/offer-buy-button.php
+          php tests/offer-buy-button.php without-store-group
