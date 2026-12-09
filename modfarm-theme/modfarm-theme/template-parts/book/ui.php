@@ -223,7 +223,7 @@ function mfb_ui_audio(array $args): string {
   $href          = $destination;
   $smart_wrapped = 0;
 
-  if ($destination !== '' && function_exists('mfc_smartlinks_wrap_url')) {
+  if (($a['allow_smartlinks'] ?? true) && $destination !== '' && function_exists('mfc_smartlinks_wrap_url')) {
     // Let Core decide eligibility (Audible excluded there, per your comment)
     $maybe = mfc_smartlinks_wrap_url($destination, 'audio_player_url');
     if (is_string($maybe) && $maybe !== '' && $maybe !== $destination) {

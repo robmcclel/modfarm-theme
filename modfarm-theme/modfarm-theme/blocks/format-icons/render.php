@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 if (!function_exists('modfarm_render_format_icons_block')) {
   function modfarm_render_format_icons_block($attributes = [], $content = '', $block = null) {
 
@@ -21,7 +22,7 @@ if (!function_exists('modfarm_render_format_icons_block')) {
     if (is_object($block) && isset($block->context['postId'])) {
       $post_id = intval($block->context['postId']);
     }
-    if (!$post_id && get_the_ID()) $post_id = intval(get_the_ID());
+    if (!$post_id && (ModFarm_Book_Data::virtual() ? 0 : get_the_ID())) $post_id = intval((ModFarm_Book_Data::virtual() ? 0 : get_the_ID()));
 
     // --- AUTO DETECTION (books) --------------------------------------------
     $autoFlags = [
@@ -31,12 +32,12 @@ if (!function_exists('modfarm_render_format_icons_block')) {
       'hardcover' => false,
     ];
 
-    if ($a['mode'] === 'auto' && $post_id) {
+    if ($a['mode'] === 'auto' && modfarm_book_data('has_context', $post_id)) {
       // Look for any known meta/links that imply the format exists
       // (uses your canonical keys from BMS + sales links list)
       $check_any = function(array $keys) use ($post_id) {
         foreach ($keys as $k) {
-          $v = get_post_meta($post_id, $k, true);
+          $v = modfarm_book_data('meta', $post_id, $k, true);
           if (!empty($v)) return true;
         }
         return false;

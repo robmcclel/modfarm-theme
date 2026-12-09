@@ -1,14 +1,16 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 
 function modfarm_render_book_page_sales_links_block($attributes, $content, $block) {
     $manual_source = ($attributes['sourceMode'] ?? 'current') === 'manual';
     $post_id = $manual_source
         ? absint($attributes['bookId'] ?? 0)
-        : absint($block->context['postId'] ?? get_the_ID());
-    if (!$post_id || get_post_type($post_id) !== 'book') {
+        : absint($block->context['postId'] ?? (ModFarm_Book_Data::virtual() ? 0 : get_the_ID()));
+    if (ModFarm_Book_Data::virtual() && $manual_source) $post_id = 0;
+    if (!modfarm_book_data('has_context', $post_id) || modfarm_book_data('post_type', $post_id) !== 'book') {
         return '';
     }
-    if ($manual_source && get_post_status($post_id) !== 'publish' && !current_user_can('read_post', $post_id)) {
+    if (!ModFarm_Book_Data::virtual() && $manual_source && get_post_status($post_id) !== 'publish' && !current_user_can('read_post', $post_id)) {
         return '';
     }
 
@@ -126,7 +128,7 @@ function modfarm_render_book_page_sales_links_block($attributes, $content, $bloc
 
     if ($autoDetect) {
         foreach ($retailers as $meta_key => $label) {
-            $url = trim((string)get_post_meta($post_id, $meta_key, true));
+            $url = trim((string)modfarm_book_data('meta', $post_id, $meta_key, true));
             if ($url !== '') {
                 $buttons[] = [
                     'url'   => $url,        // raw
@@ -139,7 +141,7 @@ function modfarm_render_book_page_sales_links_block($attributes, $content, $bloc
         for ($i = 1; $i <= 6; $i++) {
             $key = (string)($attributes["retailer{$i}"] ?? '');
             if ($key && isset($retailers[$key])) {
-                $url = trim((string)get_post_meta($post_id, $key, true));
+                $url = trim((string)modfarm_book_data('meta', $post_id, $key, true));
                 if ($url !== '') {
                     $buttons[] = [
                         'url'   => $url,      // raw
@@ -188,7 +190,7 @@ function modfarm_render_book_page_sales_links_block($attributes, $content, $bloc
         $href          = $destination;                                    // what we actually link to
         $smart_wrapped = 0;
 
-        if ($destination !== '' && function_exists('mfc_smartlinks_wrap_url')) {
+        if (!ModFarm_Book_Data::virtual() && $destination !== '' && function_exists('mfc_smartlinks_wrap_url')) {
             $maybe = mfc_smartlinks_wrap_url($destination, $meta_key);
             if (is_string($maybe) && $maybe !== '' && $maybe !== $destination) {
                 $href = $maybe;

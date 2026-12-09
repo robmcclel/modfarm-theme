@@ -1,13 +1,14 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 if (!defined('ABSPATH')) { exit; }
 
 function modfarm_render_book_page_short_description_block($attributes, $content, $block) {
 
     $post_id = isset($block->context['postId'])
         ? (int) $block->context['postId']
-        : (int) get_the_ID();
+        : (int) (ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
 
-    if (!$post_id) {
+    if (!modfarm_book_data('has_context', $post_id)) {
         return '';
     }
 
@@ -17,7 +18,7 @@ function modfarm_render_book_page_short_description_block($attributes, $content,
     $align_in = $attributes['textAlign'] ?? 'left';
     $text_align = in_array($align_in, ['left','center','right'], true) ? $align_in : 'left';
 
-    $meta_short = get_post_meta($post_id, 'short_description', true);
+    $meta_short = modfarm_book_data('meta', $post_id, 'short_description', true);
 
     $font_size   = isset($attributes['fontSize']) ? (int) $attributes['fontSize'] : 18;
     if ($font_size < 10) { $font_size = 10; }

@@ -1,12 +1,13 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 /**
  * Render callback for Book Author Credit block
  */
 
 if ( ! function_exists( 'modfarm_render_book_author_credit_block' ) ) {
 	function modfarm_render_book_author_credit_block( $attributes, $content = '', $block = null ) {
-		$post_id = get_the_ID();
-		if ( ! $post_id ) {
+		$post_id = (ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
+		if ( ! modfarm_book_data('has_context', $post_id) ) {
 			return '';
 		}
 
@@ -26,13 +27,13 @@ if ( ! function_exists( 'modfarm_render_book_author_credit_block' ) ) {
 		}
 
 		// Get authors
-		$authors = get_the_terms( $post_id, 'book-author' );
+		$authors = modfarm_book_data('terms',  $post_id, 'book-author' );
 		$author_links = [];
 
 		if ( ! empty( $authors ) && ! is_wp_error( $authors ) ) {
 			foreach ( $authors as $term ) {
 				$name = $term->name ?? '';
-				$link = get_term_link( $term );
+				$link = modfarm_book_data('term_url',  $term );
 
 				if ( is_wp_error( $link ) || empty( $name ) ) {
 					continue;
@@ -68,8 +69,7 @@ if ( ! function_exists( 'modfarm_render_book_author_credit_block' ) ) {
 		<div class="mfs-author-credit-entry <?php echo esc_attr( $alignment ); ?>" <?php if ( $style ) echo 'style="' . esc_attr( $style ) . '"'; ?>>
 			<?php if ( $show_avatar && ! empty( $authors ) ) : ?>
 				<?php foreach ( $authors as $author ) :
-					$profile_picture_id = absint( get_term_meta( $author->term_id, 'archive_default_image', true ) );
-					$avatar_url = $profile_picture_id ? wp_get_attachment_image_url( $profile_picture_id, 'thumbnail' ) : '';
+					$avatar_url = modfarm_book_data('avatar', $author);
 					if ( ! empty( $avatar_url ) ): ?>
 						<img class="mfs-author-avatar" src="<?php echo esc_url( $avatar_url ); ?>" alt="<?php echo esc_attr( $author->name ); ?>" />
 					<?php endif; ?>

@@ -1311,6 +1311,16 @@ function modfarm_ppb_visualizer_stylesheet_urls(): array {
         $theme_uri . '/assets/css/footers.css',
     ];
 
+    if (function_exists('modfarm_font_stylesheet_urls')) {
+        $settings = get_option('modfarm_theme_settings', []);
+        $catalog = modfarm_font_library(); $families = [];
+        foreach (['body_font','heading_font','site_title_font','nav_font'] as $key) {
+            $family = modfarm_effective_font_family($settings[$key] ?? '', $key === 'heading_font' ? 'Merriweather' : 'Source Sans Pro');
+            if (isset($catalog[$family])) $families[$family] = modfarm_google_font_family_query($catalog[$family]);
+        }
+        $urls = array_merge($urls, modfarm_font_stylesheet_urls($families));
+    }
+
     $block_json_files = glob($theme_dir . '/blocks/*/block.json') ?: [];
     foreach ($block_json_files as $block_json) {
         $block_data = json_decode((string) file_get_contents($block_json), true);
@@ -1342,6 +1352,7 @@ function modfarm_ppb_visualizer_stylesheet_urls(): array {
  */
 function modfarm_ppb_visualizer_inline_token_styles(): string {
     $callbacks = [
+        'modfarm_output_frontend_design_styles',
         'modfarm_output_global_color_tokens',
         'modfarm_output_navigation_tokens',
         'modfarm_output_book_card_design_tokens',

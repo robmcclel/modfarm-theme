@@ -1,11 +1,12 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 /**
  * Server-side render for Book Page Series block
  */
 
 function modfarm_render_book_page_series_block($attributes, $content = null, $block = null) {
-    $post_id = isset( $block->context['postId'] ) ? (int) $block->context['postId'] : get_the_ID();
-    if (get_post_type($post_id) !== 'book') {
+    $post_id = isset( $block->context['postId'] ) ? (int) $block->context['postId'] : (ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
+    if (modfarm_book_data('post_type', $post_id) !== 'book') {
         return '';
     }
     //return '<div style="border:1px solid green; padding:10px;">🧪 Block rendered. Success.</div>';
@@ -38,9 +39,9 @@ function modfarm_render_book_page_series_block($attributes, $content = null, $bl
     }
 
     // CASE: Auto – use taxonomy + meta
-    $terms = get_the_terms($post_id, 'book-series');
+    $terms = modfarm_book_data('terms', $post_id, 'book-series');
     $series_name = (!empty($terms) && !is_wp_error($terms)) ? $terms[0]->name : '';
-    $position = get_post_meta($post_id, 'series_position', true);
+    $position = modfarm_book_data('meta', $post_id, 'series_position', true);
     
     if (!$series_name) {
         ob_end_clean();
@@ -51,12 +52,12 @@ function modfarm_render_book_page_series_block($attributes, $content = null, $bl
         $output = '<strong>' . esc_html($series_name) . '</strong> ';
         $output .= esc_html($volume_label) . ' ';
         $output .= '<strong>' . esc_html($position) . '</strong>';
-        if (!empty($attributes['showTotal']) && function_exists('modfarm_bms_series_position_label')) $output = '<strong>' . esc_html($series_name) . '</strong> ' . esc_html(trim(modfarm_bms_series_position_label($position, $terms[0]->term_id, $volume_label)));
+        if (!empty($attributes['showTotal']) && (ModFarm_Book_Data::virtual() || function_exists('modfarm_bms_series_position_label'))) $output = '<strong>' . esc_html($series_name) . '</strong> ' . esc_html(trim(modfarm_book_data('series_label', $position, $terms[0]->term_id ?? 0, $volume_label)));
     } else {
         $output = '<strong>' . esc_html($series_name) . '</strong>';
     }
-    if (!empty($attributes['showStatus']) && function_exists('modfarm_bms_get_series_publication')) {
-        $publication = modfarm_bms_get_series_publication($terms[0]->term_id);
+    if (!empty($attributes['showStatus']) && (ModFarm_Book_Data::virtual() || function_exists('modfarm_bms_get_series_publication'))) {
+        $publication = modfarm_book_data('series_publication', $terms[0]->term_id ?? 0);
         if ($publication['status']) $output .= ' <span class="series-status">(' . esc_html($publication['status'] === 'complete' ? __('Completed', 'modfarm') : __('Ongoing', 'modfarm')) . ')</span>';
     }
     

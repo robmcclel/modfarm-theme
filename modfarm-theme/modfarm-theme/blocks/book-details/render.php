@@ -1,14 +1,15 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 if ( ! function_exists( 'modfarm_render_book_details_block' ) ) {
 function modfarm_render_book_details_block( $attributes, $content, $block ) {
-	$post_id = isset( $block->context['postId'] ) ? (int) $block->context['postId'] : get_the_ID();
+	$post_id = isset( $block->context['postId'] ) ? (int) $block->context['postId'] : (ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
 	
-	if ( ! $post_id ) {
+	if ( ! modfarm_book_data('has_context', $post_id) ) {
 	return '<div class="mfs-book-details"><p>⚠️ No post context found.</p></div>';
     }
 
 	$fields = [];
-	$language = function_exists( 'modfarm_language_context' ) ? modfarm_language_context( $post_id, (int) ( $attributes['mfLanguage'] ?? 0 ) ) : 0;
+	$language = function_exists( 'modfarm_language_context' ) ? modfarm_book_data('language',  $post_id, (int) ( $attributes['mfLanguage'] ?? 0 ) ) : 0;
 	$phrase = static function( $key, $fallback ) use ( $language ) {
 		return function_exists( 'modfarm_phrase' ) ? modfarm_phrase( $key, $language ) : $fallback;
 	};
@@ -32,7 +33,7 @@ function modfarm_render_book_details_block( $attributes, $content, $block ) {
 
 	// Helper: add meta field
 	$add_meta = function( $label, $meta_key ) use ( $post_id, &$fields, $format_meta_value ) {
-		$value = get_post_meta( $post_id, $meta_key, true );
+		$value = modfarm_book_data('meta',  $post_id, $meta_key, true );
 		if ( $value ) {
 			$value = $format_meta_value( $value, $meta_key );
 			$fields[] = [ $label, esc_html( $value ) ];
@@ -41,12 +42,12 @@ function modfarm_render_book_details_block( $attributes, $content, $block ) {
 
 	// Helper: add taxonomy terms as links
 	$add_taxonomy = function( $label, $taxonomy ) use ( $post_id, &$fields ) {
-		$terms = get_the_terms( $post_id, $taxonomy );
+		$terms = modfarm_book_data('terms',  $post_id, $taxonomy );
 		if ( $terms && ! is_wp_error( $terms ) ) {
 			$links = array_map( function( $term ) {
 				return sprintf(
 					'<a href="%s">%s</a>',
-					esc_url( get_term_link( $term ) ),
+					esc_url( modfarm_book_data('term_url',  $term ) ),
 					esc_html( $term->name )
 				);
 			}, $terms );

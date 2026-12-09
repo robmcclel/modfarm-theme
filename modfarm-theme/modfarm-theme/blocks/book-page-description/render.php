@@ -1,15 +1,16 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 function modfarm_render_book_page_description_block( $attributes ) {
-	if ( is_admin() && ! is_singular( 'book' ) ) {
-    	$post_type = get_post_type();
+	if ( !ModFarm_Book_Data::virtual() && is_admin() && ! is_singular( 'book' ) ) {
+		$post_type = modfarm_book_data('post_type');
     	
     	if ( $post_type !== 'book' ) {
     		return '<p style="opacity:0.6;"><em>Book Description block only renders on Book posts.</em></p>';
     	}
     }
 
-	$post_id = get_the_ID();
-	$description = get_post_meta( $post_id, 'book_description', true );
+	$post_id = (ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
+	$description = modfarm_book_data('meta',  $post_id, 'book_description', true );
 
 	if ( empty( $description ) ) {
 		return '';

@@ -168,3 +168,9 @@ function modfarm_google_font_family_query(array $font): string {
 
     return $family . ':ital,wght@' . implode(';', $tuples);
 }
+
+/** Build the same stylesheet URLs for frontend enqueues and isolated previews. */
+function modfarm_font_stylesheet_urls(array $families): array {
+    $encoded = array_map(static fn($family) => str_replace('%20', '+', rawurlencode(str_replace('+', ' ', $family))), array_values($families));
+    return array_map(static fn($group) => 'https://fonts.googleapis.com/css2?family=' . implode('&family=', $group) . '&display=swap', array_chunk($encoded, 8));
+}

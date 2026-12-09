@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 if (!defined('ABSPATH')) { exit; }
 
 require_once get_stylesheet_directory() . '/template-parts/book/ui.php';
@@ -7,7 +8,7 @@ function modfarm_render_book_page_audio_block( $attributes, $content, $block ) {
     // Shared CSS
     wp_enqueue_style('modfarm-book-cards');
 
-    $post_id = isset($block->context['postId']) ? (int)$block->context['postId'] : (int)get_the_ID();
+    $post_id = isset($block->context['postId']) ? (int)$block->context['postId'] : (int)(ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
 
     // Attributes (unchanged across blocks, plus heading size/weight & alignment for this block)
     $a = wp_parse_args($attributes, [
@@ -28,15 +29,15 @@ function modfarm_render_book_page_audio_block( $attributes, $content, $block ) {
 
     // === EXACT SAME META KEYS AS OTHER BLOCKS ===
     $audio_mode   = 'auto'; // this block always auto
-    $audio_embed  = (string) get_post_meta($post_id, 'audio_player_embed', true);
-    $audio_sample = (string) get_post_meta($post_id, 'audio_sample_url',   true);
-    $audible_asin = (string) get_post_meta($post_id, 'audible_asin',       true);
-    $amazon_asin  = (string) get_post_meta($post_id, 'asin_kindle',        true);
-    $audio_date   = get_post_meta($post_id, 'audiobook_publication_date',  true) ?: null;
+    $audio_embed  = (string) modfarm_book_data('meta', $post_id, 'audio_player_embed', true);
+    $audio_sample = (string) modfarm_book_data('meta', $post_id, 'audio_sample_url',   true);
+    $audible_asin = (string) modfarm_book_data('meta', $post_id, 'audible_asin',       true);
+    $amazon_asin  = (string) modfarm_book_data('meta', $post_id, 'asin_kindle',        true);
+    $audio_date   = modfarm_book_data('meta', $post_id, 'audiobook_publication_date',  true) ?: null;
 
     // For tracking parity with cards
-    $title  = get_the_title($post_id);
-    $series = (string) get_post_meta($post_id, 'series_name', true);
+    $title  = modfarm_book_data('title', $post_id);
+    $series = (string) modfarm_book_data('meta', $post_id, 'series_name', true);
 
     // Build audio HTML via helper (same decision tree as card.php: embed → sample → constructed)
     $audio_html = mfb_ui_audio([
@@ -47,6 +48,7 @@ function modfarm_render_book_page_audio_block( $attributes, $content, $block ) {
         'origin'       => 'book-page-audio',
         'tracker'      => '',
 
+        'allow_smartlinks' => !ModFarm_Book_Data::virtual(),
         'audio_mode'   => $audio_mode,
         'audio_embed'  => $audio_embed,   // ✅ correct key
         'audio_sample' => $audio_sample,  // ✅ correct key
@@ -153,7 +155,7 @@ function modfarm_render_book_page_audio_block( $attributes, $content, $block ) {
     $event_payload_click['event_type'] = 'click'; // MVP parity, charts already built for click
     $event_payload_click['meta_key']   = 'audio_sample_url';
     
-    wp_add_inline_script('modfarm-core-events', '(function(){
+    if (!ModFarm_Book_Data::virtual()) wp_add_inline_script('modfarm-core-events', '(function(){
       var uid = ' . wp_json_encode($mf_block_uid) . ';
       var wrap = document.querySelector("[data-mf-audio-block=\'" + uid + "\']");
       if (!wrap) return;

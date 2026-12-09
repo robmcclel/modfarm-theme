@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 // theme/blocks/advanced-book-details/render.php
 defined('ABSPATH') || exit;
 
@@ -12,9 +13,9 @@ if (!function_exists('modfarm_render_advanced_book_details_block')) {
     if (is_object($block) && isset($block->context['postId'])) {
       $post_id = (int) $block->context['postId'];
     }
-    if (!$post_id && get_the_ID()) $post_id = (int) get_the_ID();
+    if (!$post_id && (ModFarm_Book_Data::virtual() ? 0 : get_the_ID())) $post_id = (int) (ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
 
-    if (!$post_id) {
+    if (!modfarm_book_data('has_context', $post_id)) {
       return current_user_can('edit_posts')
         ? '<div class="mfb-details mfb--admin-note"><em>Advanced Book Details:</em> Place inside a Book post.</div>'
         : '';
@@ -32,12 +33,12 @@ if (!function_exists('modfarm_render_advanced_book_details_block')) {
     // Helpers
     $render_tax = function ($post_id, $tax_slug) {
       $tax_slug = sanitize_key($tax_slug);
-      if (!$tax_slug || !taxonomy_exists($tax_slug)) return '';
-      $terms = wp_get_post_terms($post_id, $tax_slug);
+      if (!$tax_slug || (!ModFarm_Book_Data::virtual() && !taxonomy_exists($tax_slug))) return '';
+      $terms = modfarm_book_data('post_terms', $post_id, $tax_slug);
       if (is_wp_error($terms) || empty($terms)) return '';
       $links = [];
       foreach ($terms as $t) {
-        $url = get_term_link($t);
+        $url = modfarm_book_data('term_url', $t);
         if (!is_wp_error($url)) $links[] = '<a href="'.esc_url($url).'">'.esc_html($t->name).'</a>';
       }
       return implode(', ', $links);
@@ -53,7 +54,7 @@ if (!function_exists('modfarm_render_advanced_book_details_block')) {
     $render_meta = function ($post_id, $key) use ($date_meta_keys) {
       $key = sanitize_key($key);
       if (!$key) return '';
-      $val = get_post_meta($post_id, $key, true);
+      $val = modfarm_book_data('meta', $post_id, $key, true);
       if (is_array($val)) {
         $val = array_filter(array_map('trim', array_map('wp_strip_all_tags', $val)));
         $val = implode(', ', $val);
@@ -74,11 +75,11 @@ if (!function_exists('modfarm_render_advanced_book_details_block')) {
         $tax_keys = array( 'book-series' => 'series.series', 'book-format' => 'book_detail.format', 'book-genre' => 'book_detail.genre', 'book-author' => 'catalog.author', 'book-language' => 'catalog.language' );
         $phrase_key = $type === 'tax' ? ( $tax_keys[ $choice ] ?? '' ) : 'book_detail.' . $choice;
         if ( isset( modfarm_phrase_registry()[ $phrase_key ] ) ) {
-          $resolved = modfarm_phrase_resolve( $phrase_key, modfarm_language_context( $post_id, (int) ( $attributes['mfLanguage'] ?? 0 ) ) );
+          $resolved = modfarm_phrase_resolve( $phrase_key, modfarm_book_data('language',  $post_id, (int) ( $attributes['mfLanguage'] ?? 0 ) ) );
           if ( in_array( $resolved['source'], array( 'ai', 'manual' ), true ) ) return $resolved['text'];
         }
       }
-      if ($type === 'tax') {
+      if ($type === 'tax' && !ModFarm_Book_Data::virtual()) {
         $tax = get_taxonomy($choice);
         if ($tax && !empty($tax->labels->singular_name)) {
           return $tax->labels->singular_name;
@@ -164,7 +165,7 @@ add_action('rest_api_init', function () {
     'methods'  => 'GET',
     'permission_callback' => function () { return current_user_can('edit_posts'); },
     'callback' => function () {
-      $ptype = get_post_type() ?: 'book';
+      $ptype = modfarm_book_data('post_type') ?: 'book';
 
       // Taxonomy list
       $tax_objs = get_object_taxonomies($ptype, 'objects');
@@ -178,7 +179,7 @@ add_action('rest_api_init', function () {
 
       // Meta keys from current post (if any), lightly filtered
       $metaKeys = [];
-      $pid = get_the_ID();
+      $pid = (ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
       if ($pid) {
         $keys = get_post_custom_keys($pid);
         if (is_array($keys)) {

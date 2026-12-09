@@ -57,6 +57,7 @@ function modfarm_block_native_font_library_screen(): void {
 add_action('load-appearance_page_font-library', 'modfarm_block_native_font_library_screen');
 add_action('load-appearance_page_font-library-wp-admin', 'modfarm_block_native_font_library_screen');
 
+require_once get_template_directory() . '/inc/book-data.php';
 require_once get_template_directory() . '/inc/layout-widths.php';
 require_once get_template_directory() . '/inc/content-slot-payloads.php';
 require_once get_template_directory() . '/inc/hero-presentation.php';
@@ -1718,55 +1719,8 @@ add_filter('render_block_core/paragraph', function (string $block_content): stri
     );
 });
 
-add_action('wp_head', function () {
-    $settings = get_option('modfarm_theme_settings', []);
-    $vars = [
-        '--mf-primary'         => $settings['primary_color'] ?? '#336699',
-        '--mf-header-text'     => $settings['header_text_color'] ?? '#ffffff',
-        '--mf-body-text'       => $settings['body_text_color'] ?? '#111111',
-        '--mf-link-color'      => $settings['link_color'] ?? '#0066cc',
-        '--mf-button-bg'       => $settings['button_color'] ?? '#336699',
-        '--mf-button-text'     => $settings['button_text_color'] ?? '#ffffff',
-        '--mf-background'      => $settings['background_color'] ?? '#ffffff',
-        '--mf-secondary'       => $settings['secondary_color'] ?? '#eeeeee',
-        '--mf-heading-font'    => modfarm_font_css_value(modfarm_effective_font_family($settings['heading_font'] ?? '')),
-        '--mf-body-font'       => modfarm_font_css_value(modfarm_effective_font_family($settings['body_font'] ?? '')),
-        '--mf-site-title-font' => modfarm_font_css_value(modfarm_effective_font_family($settings['site_title_font'] ?? '')),
-        '--mf-site-title-font-size' => !empty($settings['site_title_font_size'])
-            ? max(1, intval($settings['site_title_font_size'])) . 'px'
-            : 'inherit',
-        '--mf-nav-font'        => modfarm_font_css_value(modfarm_effective_font_family($settings['nav_font'] ?? '')),
-        '--mf-nav-font-size'   => max(1, intval($settings['nav_font_size'] ?? 16)) . 'px',
-		'--modfarm-font-heading' => modfarm_font_css_value(modfarm_effective_font_family($settings['heading_font'] ?? '')),
-		'--modfarm-font-body'    => modfarm_font_css_value(modfarm_effective_font_family($settings['body_font'] ?? '')),
-        '--mf-content-width'   => modfarm_layout_widths()['contentSize'],
-        '--mf-wide-width'      => modfarm_layout_widths()['wideSize'],
-        '--mf-nav-center-max-width'   => $settings['nav_center_max_width'] ?? '250px',
-    ];
-
-    echo '<style>:root {';
-    foreach ($vars as $var => $value) {
-        echo "$var: " . esc_attr($value) . ";\n";
-    }
-    echo '}</style>';
-
-    // Global Styles can be printed after linked theme styles. Emit the actual
-    // typography rules here as well so saved ModFarm choices win on every
-    // classic, hybrid, and block-template frontend path.
-    echo '<style id="modfarm-global-typography">';
-    $typography_css = sprintf(
-        'body{font-family:%1$s!important;}body :where(h1,h2,h3,h4,h5,h6,.wp-block-post-title,.wp-block-query-title){font-family:%2$s!important;}body :where(.wp-block-site-title,.wp-block-site-title a,.mfs-brand__text,.site-title,.site-title a){font-family:%3$s!important;}body :where(.wp-block-navigation,.wp-block-navigation-item,.wp-block-navigation-item__content,.modfarm-menu,.modfarm-menu a){font-family:%4$s!important;}',
-        modfarm_font_css_value(modfarm_effective_font_family($settings['body_font'] ?? '')),
-        modfarm_font_css_value(modfarm_effective_font_family($settings['heading_font'] ?? '', 'Merriweather')),
-        modfarm_font_css_value(modfarm_effective_font_family($settings['site_title_font'] ?? '')),
-        modfarm_font_css_value(modfarm_effective_font_family($settings['nav_font'] ?? ''))
-    );
-    echo wp_strip_all_tags($typography_css);
-    if (!empty($settings['site_title_font_size'])) {
-        echo 'body :where(.wp-block-site-title,.wp-block-site-title a,.mfs-brand__text,.site-title,.site-title a){font-size:var(--mf-site-title-font-size)!important;}';
-    }
-    echo '</style>';
-}, 99);
+require_once get_template_directory() . '/inc/frontend-design.php';
+add_action('wp_head', 'modfarm_output_frontend_design_styles', 99);
 
 add_action('wp_enqueue_scripts', 'modfarm_enqueue_google_fonts');
 add_action('admin_enqueue_scripts', 'modfarm_enqueue_google_fonts');
@@ -1819,20 +1773,8 @@ function modfarm_enqueue_google_fonts() {
         }
     }
 
-    if ($families) {
-		$encoded_families = array_map(
-			static function ($family) {
-				// Google Fonts uses + as a word separator. Encode the query
-				// grammar while preserving that separator instead of turning it
-				// into a literal %2B inside the family name.
-				return str_replace('%20', '+', rawurlencode(str_replace('+', ' ', $family)));
-			},
-			$families
-		);
-        foreach (array_chunk($encoded_families, 8) as $index => $font_group) {
-            $fonts_url = 'https://fonts.googleapis.com/css2?family=' . implode('&family=', $font_group) . '&display=swap';
-            wp_enqueue_style('modfarm-google-fonts-' . ($index + 1), $fonts_url, [], null);
-        }
+    foreach (modfarm_font_stylesheet_urls($families) as $index => $fonts_url) {
+        wp_enqueue_style('modfarm-google-fonts-' . ($index + 1), $fonts_url, [], null);
     }
 }
 

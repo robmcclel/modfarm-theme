@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/inc/book-data.php';
 defined( 'ABSPATH' ) || exit;
 require_once get_template_directory() . '/blocks/shared/book-options.php';
 require_once __DIR__ . '/sample.php';
@@ -14,25 +15,25 @@ require_once __DIR__ . '/sample.php';
 
 if ( ! function_exists( 'modfarm_render_book_page_buttons_block' ) ) {
 	function modfarm_render_book_page_buttons_block( $attributes, $content, $block = null ) {
-		$post_id = isset( $block->context['postId'] ) ? (int) $block->context['postId'] : get_the_ID();
+		$post_id = isset( $block->context['postId'] ) ? (int) $block->context['postId'] : (ModFarm_Book_Data::virtual() ? 0 : get_the_ID());
 
 		// Fix for editor rendering
-		if ( ! $post_id && isset( $attributes['context']['postId'] ) ) {
+		if ( !ModFarm_Book_Data::virtual() && ! $post_id && isset( $attributes['context']['postId'] ) ) {
 			$post_id = intval( $attributes['context']['postId'] );
 		}
 
-		if ( 'manual' === ( $attributes['sourceMode'] ?? '' ) ) {
+		if ( !ModFarm_Book_Data::virtual() && 'manual' === ( $attributes['sourceMode'] ?? '' ) ) {
 			$post_id = absint( $attributes['bookId'] ?? 0 );
 			if ( ! $post_id || 'publish' !== get_post_status( $post_id ) || post_password_required( $post_id ) ) {
 				return '';
 			}
 		}
 
-		if ( ! $post_id ) {
+		if ( ! modfarm_book_data('has_context', $post_id) ) {
 			return '';
 		}
 
-		if ( get_post_type( $post_id ) !== 'book' ) {
+		if ( modfarm_book_data('post_type',  $post_id ) !== 'book' ) {
 			return '';
 		}
 
@@ -65,11 +66,11 @@ if ( ! function_exists( 'modfarm_render_book_page_buttons_block' ) ) {
 			<?php foreach ( $buttons as $button ) :
 
 				$meta_key = isset($button['meta_key']) ? (string)$button['meta_key'] : '';
-				$url      = $meta_key ? (string)get_post_meta( $post_id, $meta_key, true ) : '';
+				$url      = $meta_key ? (string)modfarm_book_data('meta',  $post_id, $meta_key, true ) : '';
 				$is_taxonomy_series_link = false;
 
 				if ( $url === '' && $meta_key === 'serieslink' ) {
-					$url = modfarm_book_series_permalink( (int) $post_id );
+					$url = modfarm_book_data('series_url',  (int) $post_id );
 					$is_taxonomy_series_link = ( $url !== '' );
 				}
 
@@ -77,7 +78,7 @@ if ( ! function_exists( 'modfarm_render_book_page_buttons_block' ) ) {
 					continue;
 				}
 
-				$sample = preg_match( '/^custom[1-6]$/', $meta_key ) ? modfarm_book_button_sample( (int) $post_id, $url ) : null;
+				$sample = !ModFarm_Book_Data::virtual() && preg_match( '/^custom[1-6]$/', $meta_key ) ? modfarm_book_button_sample( (int) $post_id, $url ) : null;
 				if ( array() === $sample ) {
 					continue;
 				}
@@ -87,7 +88,7 @@ if ( ! function_exists( 'modfarm_render_book_page_buttons_block' ) ) {
 
 				$label        = esc_html( $button['label'] ?? ( $meta_key ? ucfirst( $meta_key ) : 'Link' ) );
 				if ( ! empty( $button['phrase_key'] ) && function_exists( 'modfarm_phrase' ) && isset( modfarm_phrase_registry()[ $button['phrase_key'] ] ) ) {
-					$label = esc_html( modfarm_phrase( $button['phrase_key'], modfarm_language_context( $post_id, (int) ( $attributes['mfLanguage'] ?? 0 ) ) ) );
+					$label = esc_html( modfarm_phrase( $button['phrase_key'], modfarm_book_data('language',  $post_id, (int) ( $attributes['mfLanguage'] ?? 0 ) ) ) );
 				}
 				$open_new_tab = ! $sample && ! empty( $button['new_tab'] );
 
@@ -138,7 +139,7 @@ if ( ! function_exists( 'modfarm_render_book_page_buttons_block' ) ) {
 				$href          = $sample ? '#' . $sample['id'] : $destination;
 				$smart_wrapped = 0;
 
-				if ( ! $sample && ! $is_taxonomy_series_link && function_exists('mfc_smartlinks_wrap_url') ) {
+				if ( !ModFarm_Book_Data::virtual() && ! $sample && ! $is_taxonomy_series_link && function_exists('mfc_smartlinks_wrap_url') ) {
 					$maybe = mfc_smartlinks_wrap_url( $destination, $meta_key );
 					if ( is_string($maybe) && $maybe !== '' && $maybe !== $destination ) {
 						$href = $maybe;
