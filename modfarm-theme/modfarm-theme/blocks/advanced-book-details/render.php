@@ -79,7 +79,7 @@ if (!function_exists('modfarm_render_advanced_book_details_block')) {
           if ( in_array( $resolved['source'], array( 'ai', 'manual' ), true ) ) return $resolved['text'];
         }
       }
-      if ($type === 'tax' && !ModFarm_Book_Data::virtual()) {
+      if ($type === 'tax') {
         $tax = get_taxonomy($choice);
         if ($tax && !empty($tax->labels->singular_name)) {
           return $tax->labels->singular_name;
