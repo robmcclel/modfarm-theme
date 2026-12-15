@@ -51,6 +51,7 @@ add_action('init', function () {
         'navigation-menu'            => 'modfarm_render_navigation_menu_block',
         'archive-book-list'          => 'modfarm_render_archive_book_list_block',
         'world'                      => 'modfarm_render_world_block',
+        'reviews-coverage'           => 'modfarm_render_reviews_coverage_block',
         'archive-description'        => 'modfarm_render_archive_description_block',
         'archive-layout-loader'      => 'modfarm_render_archive_layout_loader_block',
         'search-results'             => 'modfarm_render_search_results_block',
@@ -90,6 +91,11 @@ add_action('init', function () {
         // Register editor script if index.js exists
         if (file_exists($editor_script)) {
             $script_deps = [ 'wp-blocks', 'wp-element', 'wp-components', 'wp-i18n', 'wp-block-editor', 'wp-data', 'wp-api-fetch', 'wp-server-side-render' ];
+            if ($slug === 'reviews-coverage') {
+                wp_register_style('modfarm-reviews-coverage-style', get_template_directory_uri() . '/blocks/reviews-coverage/style.css', [], filemtime($block_dir . '/style.css'));
+                wp_register_script('modfarm-reviews-coverage-preview', get_template_directory_uri() . '/blocks/reviews-coverage/view.js', [], filemtime($block_dir . '/view.js'), true);
+                $script_deps[] = 'modfarm-reviews-coverage-preview';
+            }
             if ($slug === 'world') {
                 // One versioned stylesheet for frontend and both editor canvas modes.
                 wp_register_style('modfarm-world-style', get_template_directory_uri() . '/blocks/world/style.css', [], filemtime($block_dir . '/style.css'));
@@ -143,3 +149,4 @@ add_action('init', function () {
         }
     }
 });
+

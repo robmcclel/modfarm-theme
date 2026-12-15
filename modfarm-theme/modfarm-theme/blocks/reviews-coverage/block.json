@@ -1,0 +1,32 @@
+{
+  "apiVersion": 3,
+  "name": "modfarm/reviews-coverage",
+  "title": "Book Reviews & Coverage",
+  "category": "modfarm-theme",
+  "icon": "format-quote",
+  "description": "Display public Marketing reviews, author endorsements and press coverage in styled sections or tabs.",
+  "keywords": ["reviews", "endorsements", "quotes", "coverage"],
+  "usesContext": ["postId", "postType"],
+  "supports": {
+    "html": false,
+    "align": ["wide", "full"],
+    "anchor": true,
+    "spacing": {"margin": true, "padding": true},
+    "typography": {"fontSize": true, "lineHeight": true}
+  },
+  "attributes": {
+    "placement": {"type": "string", "enum": ["auto", "manual"], "default": "auto"},
+    "bookId": {"type": "number", "default": 0},
+    "display": {"type": "string", "enum": ["sections", "tabs"], "default": "sections"},
+    "initialRegion": {"type": "string", "default": ""},
+    "regions": {"type": "array", "default": null},
+    "background": {"type": "string", "default": ""},
+    "text": {"type": "string", "default": ""},
+    "accent": {"type": "string", "default": ""},
+    "align": {"type": "string", "default": "full"}
+  },
+  "editorScript": "modfarm-reviews-coverage-editor",
+  "style": "modfarm-reviews-coverage-style",
+  "editorStyle": "modfarm-reviews-coverage-style",
+  "viewScript": "file:./view.js"
+}
