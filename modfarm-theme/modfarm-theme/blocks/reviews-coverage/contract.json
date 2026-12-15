@@ -1,0 +1,23 @@
+{
+  "name": "modfarm/reviews-coverage",
+  "version": 1,
+  "label": "Book Reviews & Coverage",
+  "description": "Present public Book Marketing coverage in ordered, styled regions with stacked or tabbed navigation.",
+  "useWhen": ["Book PPB body", "Book query loop", "Landing page featuring one Book"],
+  "source": "BMS Book Coverage Library",
+  "publicProjection": "modfarm_bms_get_public_coverage",
+  "placement": {
+    "auto": "Current Book from block context or singular Book request",
+    "manual": "bookId selected by Book name in the editor"
+  },
+  "controls": {
+    "marketingWorkspace": ["original title and quote", "attribution", "source link and date", "coverage type", "public/internal visibility", "featured status", "entry order"],
+    "block": ["ordered regions", "coverage type per region", "featured filter", "entry limit", "layout", "columns", "content width", "heading and text alignment", "heading/title/source/date visibility", "inherited or overridden colors", "navigation", "initial region"]
+  },
+  "layouts": ["cards", "editorial", "feature", "compact"],
+  "visibility": "Only public coverage on published Books without a post password. Attribution remains visible when supplied. Internal entries and administrative provenance never render.",
+  "emptyBehavior": "Omit empty or disabled regions and tabs. Omit the block with no eligible content or unavailable BMS public API.",
+  "sideEffects": "None. Does not publish entries, modify coverage, insert itself into patterns, or generate reviews/ratings/schema.",
+  "limits": {"regions": 32, "entriesPerRegion": 100, "columns": 4},
+  "dependencies": ["ModFarm BMS Coverage Library public API"]
+}

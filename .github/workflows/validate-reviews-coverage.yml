@@ -1,0 +1,35 @@
+name: Validate reviews and coverage block
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP rendering and syntax
+        run: |
+          php -l modfarm-theme/modfarm-theme/blocks/register-blocks.php
+          php -l modfarm-theme/modfarm-theme/blocks/reviews-coverage/render.php
+          php tests/reviews-coverage.php
+          php tests/reviews-coverage.php --fixture > /tmp/reviews-coverage.html
+      - name: Editor controls and JavaScript syntax
+        run: |
+          node --check modfarm-theme/modfarm-theme/blocks/reviews-coverage/index.js
+          node --check modfarm-theme/modfarm-theme/blocks/reviews-coverage/view.js
+          node tests/reviews-coverage-editor.cjs
+      - name: Responsive layouts and accessible tabs
+        run: |
+          npm install --prefix /tmp/modfarm-coverage-check --no-save --ignore-scripts playwright@1.56.1
+          export CHROME_PATH="$(command -v google-chrome)"
+          NODE_PATH=/tmp/modfarm-coverage-check/node_modules node tests/reviews-coverage-browser.cjs /tmp/reviews-coverage.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-layout-review
+          path: /tmp/coverage-*.png
