@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/site-verification.php';
 require_once __DIR__ . "/settings-review.php";
 require_once __DIR__ . "/ppb-visualizer-assets.php";
 /**
@@ -2494,6 +2495,7 @@ function modfarm_sanitize_settings($settings, bool $save_site = true) {
         'nav_font',
         'facebook_pixel_id',
         'google_tag_id',
+        'site_verification',
         'nav_font_size',
         'mobile_nav_bg_color',
         'mobile_nav_text_color',
@@ -2639,6 +2641,10 @@ function modfarm_sanitize_settings($settings, bool $save_site = true) {
             case 'facebook_pixel_id':
                 $pixel_id = trim((string) $val);
                 $clean[$key] = preg_match('/^\d{5,20}$/', $pixel_id) ? $pixel_id : '';
+                break;
+
+            case 'site_verification':
+                $clean[$key] = modfarm_sanitize_site_verification($val);
                 break;
 
             case 'google_tag_id':
@@ -4310,6 +4316,7 @@ function modfarm_render_settings_page(array $draft = []) {
                                             </tbody>
                                         </table>
                                     </div>
+                                    <?php modfarm_render_site_verification_settings($opts['site_verification'] ?? []); ?>
                                     <?php if (!$is_draft) do_action('modfarm_integration_settings'); ?>
                                 </div>
                             </div>
