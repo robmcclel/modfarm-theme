@@ -1,0 +1,83 @@
+.mfse {
+  --mfse-nav-bg: transparent;
+  --mfse-nav-text: inherit;
+  --mfse-active-bg: var(--wp--preset--color--primary, #333);
+  --mfse-active-text: var(--wp--preset--color--base, #fff);
+  --mfse-panel-bg: transparent;
+  min-width: 0;
+  container-type: inline-size;
+}
+.mfse-layout { display: grid; gap: clamp(.8rem, 2vw, 1.6rem); min-width: 0; }
+.mfse [hidden] { display: none !important; }
+.mfse button, .mfse select { font: inherit; color: inherit; }
+.mfse button { cursor: pointer; }
+.mfse button:disabled { cursor: default; opacity: .5; }
+.mfse button:focus-visible, .mfse a:focus-visible, .mfse select:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.mfse-nav { display: flex; gap: .4rem; align-items: stretch; overflow: auto; scroll-padding: .25rem; padding: .25rem; }
+.mfse-nav button, .mfse-series-choices button, .mfse-controls > button {
+  background: var(--mfse-nav-bg); color: var(--mfse-nav-text); border: 1px solid currentColor;
+  border-radius: 0; padding: .7rem .95rem; text-align: left; line-height: 1.3; overflow-wrap: anywhere;
+}
+.mfse-nav button { flex: 0 0 auto; min-width: 8rem; }
+.mfse-nav button span { display: block; font-weight: 600; }
+.mfse-nav small { display: block; font-size: .76em; opacity: .9; margin-top: .2rem; }
+.mfse--filled .mfse-nav button { border-color: transparent; border-bottom-color: currentColor; }
+.mfse--underline .mfse-nav button { border: 0; border-bottom: 2px solid transparent; }
+.mfse--underline .mfse-nav button[aria-selected="true"] { border-bottom-color: currentColor; font-weight: 700; }
+.mfse-nav button[aria-selected="true"], .mfse-series-choices button[aria-pressed="true"] { background: var(--mfse-active-bg); color: var(--mfse-active-text); }
+.mfse--vertical.mfse--grouped.is-enhanced .mfse-layout { grid-template-columns: minmax(0,var(--mfse-nav-width,32%)) minmax(0,1fr); align-items: start; }
+.mfse--vertical .mfse-nav { flex-direction: column; max-height: 42rem; }
+.mfse--vertical .mfse-nav button { min-width: 0; width: 100%; }
+.mfse-mobile { display: none; }
+.mfse-mobile select { display: block; width: 100%; padding: .6rem; background: inherit; border: 1px solid currentColor; }
+.mfse-panels { min-width: 0; }
+.mfse-panel { min-width: 0; background: var(--mfse-panel-bg); padding: clamp(.7rem,2vw,1.25rem); box-sizing: border-box; }
+.mfse-group-name { margin: 0 0 1rem; font-size: 1.25em; }
+.mfse[data-height="equal"] .mfse-panel, .mfse[data-height="minimum"] .mfse-panel { min-height: var(--mfse-min-height,380px); }
+.mfse.is-enhanced[data-height="equal"] .mfse-panels, .mfse.is-enhanced[data-height="equal"] .mfse-pages { display: grid; }
+.mfse.is-enhanced[data-height="equal"] .mfse-panel, .mfse.is-enhanced[data-height="equal"] .mfse-page { grid-area: 1 / 1; }
+.mfse.is-enhanced[data-height="equal"] .mfse-panel[hidden], .mfse.is-enhanced[data-height="equal"] .mfse-page[hidden] { display: revert !important; visibility: hidden; pointer-events: none; }
+.mfse.is-enhanced[data-height="equal"] .mfse-page[hidden] { display: grid !important; }
+.mfse-page { display: grid; gap: 1rem; min-width: 0; align-content: start; }
+.mfse:not(.is-enhanced) .mfse-page + .mfse-page, .mfse:not(.is-enhanced) .mfse-panel + .mfse-panel { margin-top: 1.5rem; }
+.mfse-card { min-width: 0; display: flex; flex-direction: column; gap: .85rem; }
+.mfse-card-body { display: flex; align-items: flex-start; gap: 1rem; min-width: 0; flex: 1; }
+.mfse-copy { display: flex; flex-direction: column; gap: .6rem; flex: 1; align-self: stretch; min-width: 0; overflow-wrap: anywhere; }
+.mfse-title, .mfse-copy p { margin: 0; }
+.mfse-title a { color: inherit; text-decoration: none; }
+.mfse-title a:hover { text-decoration: underline; }
+.mfse-meta { font-size: .82em; opacity: .85; }
+.mfse-hook { font-weight: 600; }
+.mfse-world { border-inline-start: 2px solid currentColor; padding-inline-start: .75rem; font-size: .9em; }
+.mfse-image { flex: 0 0 min(27%, 10rem); min-width: 0; }
+.mfse-image a { display: block; }
+.mfse-image-img { display: block; width: 100%; aspect-ratio: var(--mfse-ratio,2/3); object-fit: contain; }
+.mfse-hero-img { display: block; width: 100%; aspect-ratio: 16/6; object-fit: cover; }
+.mfse-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: auto; padding-top: .25rem; }
+.mfse-action { display: inline-block; padding: .55em .8em; text-decoration: none; font-size: .9em; }
+.mfse-explore { color: inherit; border: 1px solid currentColor; }
+.mfse-start { background: var(--mfse-active-bg); color: var(--mfse-active-text); border: 1px solid transparent; }
+.mfse-controls:not([hidden]) { display: flex; justify-content: space-between; gap: .6rem; align-items: center; margin-top: 1rem; }
+.mfse-series-choices { display: flex; gap: .45rem; flex: 1; min-width: 0; overflow-x: auto; padding: .25rem; }
+.mfse-series-choices button { flex-shrink: 0; max-width: 15rem; }
+.mfse--directory .mfse-card + .mfse-card { border-top: 1px solid currentColor; padding-top: 1rem; }
+.mfse--directory .mfse-image { flex-basis: min(22%,7rem); }
+.mfse--gallery .mfse-page { grid-template-columns: repeat(var(--mfse-columns,3), minmax(0,1fr)); align-items: stretch; }
+.mfse--gallery .mfse-card-body { flex-direction: column; }
+.mfse--gallery .mfse-image { width: 100%; flex: 0 0 auto; }
+.mfse--gallery .mfse-copy { width: 100%; }
+.mfse--gallery .mfse-title { font-size: 1.1em; }
+.mfse--gallery .mfse-actions { flex-direction: column; align-items: stretch; }
+@container (max-width: 700px) {
+  .mfse--vertical.mfse--grouped.is-enhanced .mfse-layout { grid-template-columns: minmax(0,1fr); }
+  .mfse--vertical .mfse-nav { flex-direction: row; max-height: none; }
+  .mfse--vertical .mfse-nav button { width: auto; }
+  .mfse.is-enhanced[data-mobile="select"] .mfse-nav { display: none !important; }
+  .mfse.is-enhanced[data-mobile="select"] .mfse-mobile:not([hidden]) { display: block; }
+  .mfse--gallery .mfse-page { grid-template-columns: repeat(min(var(--mfse-columns,3),2), minmax(0,1fr)); }
+}
+@container (max-width: 400px) {
+  .mfse--gallery .mfse-page { grid-template-columns: minmax(0,1fr); }
+  .mfse--showcase .mfse-card-body, .mfse--carousel .mfse-card-body { flex-direction: column; }
+  .mfse--showcase .mfse-image, .mfse--carousel .mfse-image { flex: 0 0 auto; width: min(45%,9rem); }
+}

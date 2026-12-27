@@ -1,0 +1,27 @@
+name: Validate Series Explorer
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP syntax and data / render tests
+        run: |
+          php -l modfarm-theme/modfarm-theme/blocks/register-blocks.php
+          php -l modfarm-theme/modfarm-theme/blocks/series-explorer/data.php
+          php -l modfarm-theme/modfarm-theme/blocks/series-explorer/render.php
+          php -l modfarm-theme/modfarm-theme/inc/patterns/page-elements/series-explorer.php
+          php tests/series-explorer.php /tmp/series-explorer.html
+      - name: Script and browser validation
+        run: |
+          node --check modfarm-theme/modfarm-theme/blocks/series-explorer/index.js
+          node --check modfarm-theme/modfarm-theme/blocks/series-explorer/view.js
+          npm install --prefix /tmp/modfarm-series-check --no-save --ignore-scripts playwright@1.56.1
+          CHROMIUM_PATH="$(command -v google-chrome)" NODE_PATH=/tmp/modfarm-series-check/node_modules node tests/series-explorer-browser.cjs /tmp/series-explorer.html

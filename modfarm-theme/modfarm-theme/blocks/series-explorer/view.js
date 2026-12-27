@@ -1,0 +1,73 @@
+(function () {
+  'use strict';
+  function initRoot(root) {
+    if (root.classList.contains('is-enhanced')) return;
+    const tabs = Array.from(root.querySelectorAll('[data-mfse-tab]'));
+    const panels = Array.from(root.querySelectorAll('[data-mfse-panel]'));
+    const nav = root.querySelector('[data-mfse-nav]');
+    const select = root.querySelector('[data-mfse-group-select]');
+    if (!panels.length) return;
+    function group(index, focus) {
+      if (!panels[index]) return;
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+      });
+      panels.forEach((panel, i) => {
+        panel.hidden = i !== index;
+        panel.inert = i !== index;
+      });
+      if (select) select.value = String(index);
+      if (focus && tabs[index]) tabs[index].focus();
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => group(index, false));
+      tab.addEventListener('keydown', event => {
+        const vertical = nav && nav.getAttribute('aria-orientation') === 'vertical';
+        let next;
+        if (event.key === 'Home') next = 0;
+        if (event.key === 'End') next = tabs.length - 1;
+        if (event.key === 'ArrowRight' || (vertical && event.key === 'ArrowDown')) next = (index + 1) % tabs.length;
+        if (event.key === 'ArrowLeft' || (vertical && event.key === 'ArrowUp')) next = (index + tabs.length - 1) % tabs.length;
+        if (next === undefined) return;
+        event.preventDefault(); group(next, true);
+      });
+    });
+    if (select) select.addEventListener('change', () => group(Number(select.value), false));
+    panels.forEach(panel => {
+      const pages = Array.from(panel.querySelectorAll('[data-mfse-page]'));
+      const controls = panel.querySelector('[data-mfse-controls]');
+      const previous = panel.querySelector('[data-mfse-prev]');
+      const next = panel.querySelector('[data-mfse-next]');
+      const status = panel.querySelector('[data-mfse-status]');
+      const choices = Array.from(panel.querySelectorAll('[data-mfse-choice]'));
+      let current = 0;
+      function page(index) {
+        if (!pages[index]) return;
+        current = index;
+        pages.forEach((item, i) => {item.hidden = i !== current; item.inert = i !== current;});
+        choices.forEach((choice, i) => choice.setAttribute('aria-pressed', String(i === current)));
+        if (previous) previous.disabled = current === 0;
+        if (next) next.disabled = current === pages.length - 1;
+        if (status) status.textContent = (current + 1) + ' / ' + pages.length;
+      }
+      choices.forEach((choice, i) => choice.addEventListener('click', () => page(i)));
+      if (previous) previous.addEventListener('click', () => page(current - 1));
+      if (next) next.addEventListener('click', () => page(current + 1));
+      if (controls) controls.hidden = false;
+      page(0);
+    });
+    root.classList.add('is-enhanced');
+    if (nav) nav.hidden = false;
+    if (select) select.closest('label').hidden = false;
+    group(0, false);
+  }
+  function init(scope) {
+    if (!scope) return;
+    if (scope.matches && scope.matches('[data-series-explorer]')) initRoot(scope);
+    scope.querySelectorAll('[data-series-explorer]').forEach(initRoot);
+  }
+  window.ModFarmSeriesExplorerInit = init;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => init(document));
+  else init(document);
+})();

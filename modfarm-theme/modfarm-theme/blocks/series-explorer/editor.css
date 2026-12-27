@@ -1,0 +1,3 @@
+.editor-styles-wrapper .mfse { width: 100%; }
+.editor-styles-wrapper .mfse a { pointer-events: none; }
+.mfse-editor-empty { padding: 1rem; border: 1px dashed currentColor; }
