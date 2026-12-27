@@ -57,6 +57,7 @@ add_action('init', function () {
         'search-results'             => 'modfarm_render_search_results_block',
         'zone'                       => 'modfarm_render_zone_block',
         'simple-tabs'                => 'modfarm_render_simple_tabs_block',
+        'series-explorer'            => 'modfarm_render_series_explorer_block',
         'tab-panel'                  => 'modfarm_render_tab_panel',
         'smart-sequence'             => 'modfarm_render_smart_sequence_block',
         'smart-step'                 => 'modfarm_render_smart_step_block',
@@ -95,6 +96,10 @@ add_action('init', function () {
                 wp_register_style('modfarm-reviews-coverage-style', get_template_directory_uri() . '/blocks/reviews-coverage/style.css', [], filemtime($block_dir . '/style.css'));
                 wp_register_script('modfarm-reviews-coverage-preview', get_template_directory_uri() . '/blocks/reviews-coverage/view.js', [], filemtime($block_dir . '/view.js'), true);
                 $script_deps[] = 'modfarm-reviews-coverage-preview';
+            }
+            if ($slug === 'series-explorer') {
+                wp_register_script('modfarm-series-explorer-preview', get_template_directory_uri() . '/blocks/series-explorer/view.js', [], filemtime($block_dir . '/view.js'), true);
+                $script_deps[] = 'modfarm-series-explorer-preview';
             }
             if ($slug === 'world') {
                 // One versioned stylesheet for frontend and both editor canvas modes.
@@ -149,4 +154,5 @@ add_action('init', function () {
         }
     }
 });
+
 
