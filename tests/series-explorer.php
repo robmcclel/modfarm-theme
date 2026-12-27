@@ -38,7 +38,10 @@ function get_the_terms($id,$tax){global $assign;return array_map(fn($i)=>get_ter
 function get_the_title($post){return $post->post_title;}
 function get_permalink($id){return '/book/'.$id;}
 function get_term_link($term){return '/series/'.$term->slug;}
-function get_term_meta($id,$key,$single){return $key==='_modfarm_marketing_hook'&&$id===1?'Beyond the stars':'';}
+function get_term_meta($id,$key,$single){return $id===1 ? (['_modfarm_marketing_hook'=>'Beyond the stars','_modfarm_marketing_pitch'=>'The frontier pitch.','_modfarm_marketing_about_series'=>'A reader-focused overview.'][$key]??'') : '';}
+function wpautop($s){return $s ? '<p>'.$s.'</p>' : '';}
+function wp_kses_post($s){return $s;}
+function modfarm_bms_get_public_series_coverage($id,$filters){check($filters['featured']===true,'Only featured public praise');return $id===1?[['title'=>'Award recognition','quote'=>'','attribution'=>'Award jury']]:[];}
 function get_post_meta($id,$key,$single){if($key==='series_position')return $id===102?'2':'1';if($key==='publication_date')return $id===107?'2030-01-01':'2023-01-01';return '';}
 function modfarm_bms_world_id($id){return in_array($id,[1,2],true)?51:0;}
 function modfarm_get_series_genre_profile($id){global $profiles;$ids=$profiles[$id]??[];$primary=$ids?get_term(end($ids),'book-genre'):null;return ['accepted_genres'=>array_map(fn($id)=>['slug'=>get_term($id,'book-genre')->slug],$ids),'primary_genre_slug'=>$primary->slug??'','primary_genre'=>$primary->name??''];}
@@ -92,7 +95,16 @@ foreach (['showcase','carousel','directory','gallery'] as $layout) {
     check(str_contains($markup,'mfse--'.$layout)&&str_contains($markup,'The Fleet'),'All four layouts render real catalog data');
     check(!str_contains($markup,'Secret Series')&&!str_contains($markup,'SECRET'),'No private books or world notes');
     check(str_contains($markup,'Public lore'),'Published world overview');
+    check(!str_contains($markup,'mfse-group-name'),'No redundant group heading');
     $html.=$markup;
 }
+$full=modfarm_se_card($catalog['fleet'],['descriptionMode'=>'short','descriptionWords'=>1,'showPraise'=>true,'showAbout'=>true],'showcase');
+check(str_contains($full,'Veterans defend the frontier.')&&str_contains($full,'Award recognition')&&str_contains($full,'A reader-focused overview.'),'Untruncated legacy full description, praise and About');
+$hook=modfarm_se_card($catalog['fleet'],['descriptionMode'=>'hook','showHook'=>true],'showcase');
+check(substr_count($hook,'Beyond the stars')===1&&!str_contains($hook,'Veterans defend'),'Hook not repeated');
+$pitch=modfarm_se_card($catalog['fleet'],['descriptionMode'=>'pitch','showHook'=>false],'showcase');
+check(str_contains($pitch,'The frontier pitch.')&&!str_contains($pitch,'Beyond the stars'),'Exact curated pitch');
+$html.=modfarm_render_series_explorer_block(['layout'=>'showcase','groupBy'=>'genre','genreLevel'=>'branch','mobileNav'=>'accordion']);
 if(isset($argv[1])) file_put_contents($argv[1],$html);
 echo "Series Explorer PHP tests passed.\n";
+

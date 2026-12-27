@@ -6,18 +6,28 @@
     const panels = Array.from(root.querySelectorAll('[data-mfse-panel]'));
     const nav = root.querySelector('[data-mfse-nav]');
     const select = root.querySelector('[data-mfse-group-select]');
+    const accordion = Array.from(root.querySelectorAll('[data-mfse-accordion]'));
+    let accordionMode = false, activeGroup = 0, lastGroup = 0;
     if (!panels.length) return;
     function group(index, focus) {
-      if (!panels[index]) return;
+      if (index !== -1 && !panels[index]) return;
+      if (index === -1 && !accordionMode) index = lastGroup;
+      activeGroup = index;
+      if (index >= 0) lastGroup = index;
       tabs.forEach((tab, i) => {
         tab.setAttribute('aria-selected', String(i === index));
         tab.tabIndex = i === index ? 0 : -1;
       });
+      accordion.forEach((button,i)=>button.setAttribute('aria-expanded',String(i===index)));
       panels.forEach((panel, i) => {
+        if (accordion.length) {
+          panel.setAttribute('role', accordionMode ? 'region' : 'tabpanel');
+          panel.setAttribute('aria-labelledby', accordionMode ? accordion[i].id : tabs[i].id);
+        }
         panel.hidden = i !== index;
         panel.inert = i !== index;
       });
-      if (select) select.value = String(index);
+      if (select && index >= 0) select.value = String(index);
       if (focus && tabs[index]) tabs[index].focus();
     }
     tabs.forEach((tab, index) => {
@@ -34,6 +44,25 @@
       });
     });
     if (select) select.addEventListener('change', () => group(Number(select.value), false));
+    accordion.forEach((button,index) => button.addEventListener('click', () => {
+      if (accordionMode) group(activeGroup === index ? -1 : index, false);
+    }));
+    // Follow the block container (including ModFarmOS's device preview), not the viewport.
+    function responsive() {
+      if (!accordion.length) return;
+      const next = root.clientWidth <= 700;
+      if (accordionMode !== next) {
+        const focusedTab = tabs.indexOf(root.ownerDocument.activeElement);
+        const focusedAccordion = accordion.indexOf(root.ownerDocument.activeElement);
+        accordionMode = next;
+        root.classList.toggle('mfse-is-accordion', next);
+        nav.hidden = next;
+        accordion.forEach(button=>{button.closest('h2').hidden = !next;});
+        group(activeGroup < 0 && !next ? lastGroup : activeGroup, false);
+        if (next && focusedTab >= 0) accordion[focusedTab].focus();
+        if (!next && focusedAccordion >= 0) tabs[lastGroup].focus();
+      }
+    }
     panels.forEach(panel => {
       const pages = Array.from(panel.querySelectorAll('[data-mfse-page]'));
       const controls = panel.querySelector('[data-mfse-controls]');
@@ -61,6 +90,13 @@
     if (nav) nav.hidden = false;
     if (select) select.closest('label').hidden = false;
     group(0, false);
+    if (accordion.length) {
+      responsive();
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => {if (root.isConnected) responsive(); else observer.disconnect();});
+        observer.observe(root);
+      } else root.ownerDocument.defaultView.addEventListener('resize', responsive);
+    }
   }
   function init(scope) {
     if (!scope) return;
@@ -71,3 +107,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => init(document));
   else init(document);
 })();
+

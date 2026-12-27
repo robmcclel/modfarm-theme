@@ -83,13 +83,16 @@
           el(PanelBody,{title:'Navigation',initialOpen:false},
             select('orientation','Tab orientation',options([['vertical','Vertical'],['horizontal','Horizontal']])),
             a.orientation==='vertical' && range('navWidth','Navigation width (%)',20,50),
-            select('mobileNav','Mobile navigation',options([['select','Dropdown'],['tabs','Scrollable tabs']])),
+            select('mobileNav','Mobile navigation',options([['select','Dropdown'],['tabs','Scrollable tabs'],['accordion','Accordion · expandable groups']])),
             select('tabStyle','Tab style',options([['filled','Filled'],['outline','Outlined'],['underline','Underline']])),
             toggle('showGroupCount','Show group series counts'),color('navBackground','Tab background'),color('navText','Tab text'),color('activeBackground','Active tab / action background'),color('activeText','Active tab / action text'),color('panelBackground','Panel background')),
           el(PanelBody,{title:'Display elements',initialOpen:false},
-            toggle('showHook','Marketing hook'),toggle('showGenre','Primary genre'),toggle('showCount','Book count'),
-            select('descriptionMode','Description',options([['none','None'],['short','Short (word-limited)'],['long','Full text']])),
-            a.descriptionMode==='short' && range('descriptionWords','Maximum description words',12,100),
+            toggle('showGenre','Primary genre'),toggle('showCount','Book count'),
+            el(SelectControl,{label:'Description',value:['short','long'].includes(a.descriptionMode)?'full':a.descriptionMode,options:options([['full','Full'],['hook','Marketing Hook'],['pitch','Short Pitch'],['none','None']]),onChange:set('descriptionMode'),help:'Uses the saved Series description or the selected Marketing field.'}),
+            a.descriptionMode!=='hook' && toggle('showHook','Show marketing hook above description'),
+            toggle('showPraise','Featured praise & promotional recognition','Uses public, featured entries from Series Marketing.'),
+            a.showPraise && range('praiseLimit','Maximum featured entries',1,8),
+            toggle('showAbout','About the Series'),
             toggle('showWorld','Published world overview (spoiler-safe)'),
             toggle('showStart','Starting book link'),a.showStart && text('startLabel','Starting book button'),text('seriesLabel','Series button'))),
         el('div',useBlockProps({ref:preview}),
@@ -99,3 +102,4 @@
     save(){return null;}
   });
 })(window.wp);
+
