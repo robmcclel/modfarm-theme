@@ -32,10 +32,15 @@ function modfarm_se_card($record, $a, $layout) {
     $source = $a['imageSource'] ?? 'series';
     $image = $source === 'cover' ? ($cover ?: $series ?: $hero) : ($source === 'hero' ? ($hero ?: $series ?: $cover) : ($series ?: $cover ?: $hero));
     $showcase = in_array($layout, ['showcase', 'carousel'], true);
-    $description = trim(wp_strip_all_tags(strip_shortcodes($term->description), true));
-    $mode = $a['descriptionMode'] ?? 'short';
-    $description = $mode === 'none' ? '' : ($mode === 'long' ? $description : wp_trim_words($description, modfarm_se_range($a['descriptionWords'] ?? 36, 12, 100)));
-    $hook = !empty($a['showHook']) ? trim(wp_strip_all_tags((string)get_term_meta($term->term_id, '_modfarm_marketing_hook', true))) : '';
+    $mode = modfarm_se_choice($a['descriptionMode'] ?? 'full', ['full','hook','pitch','none'], 'full');
+    // Legacy short/long selections resolve to the untruncated canonical description.
+    $hook_value = trim(wp_strip_all_tags((string)get_term_meta($term->term_id, '_modfarm_marketing_hook', true)));
+    $pitch = trim(wp_strip_all_tags((string)get_term_meta($term->term_id, '_modfarm_marketing_pitch', true)));
+    $description = $mode === 'full' ? wp_kses_post(wpautop(strip_shortcodes($term->description))) : '';
+    if ($mode === 'hook') $description = $hook_value ? wpautop(esc_html($hook_value)) : '';
+    if ($mode === 'pitch') $description = $pitch ? wpautop(esc_html($pitch)) : '';
+    $hook = ($a['showHook'] ?? true) && $mode !== 'hook' ? $hook_value : '';
+    $about = !empty($a['showAbout']) ? trim(wp_strip_all_tags((string)get_term_meta($term->term_id, '_modfarm_marketing_about_series', true))) : '';
     $world = '';
     if (!empty($a['showWorld']) && function_exists('modfarm_world_bible_public')) {
         $public = modfarm_world_bible_public((int)$term->term_id);
@@ -51,7 +56,28 @@ function modfarm_se_card($record, $a, $layout) {
     if ($a['showCount'] ?? true) $meta[] = sprintf(_n('%s book','%s books',count($record['books']),'modfarm'),number_format_i18n(count($record['books'])));
     if ($meta) $html .= '<p class="mfse-meta">'.esc_html(implode(' · ', $meta)).'</p>';
     if ($hook) $html .= '<p class="mfse-hook">'.esc_html($hook).'</p>';
-    if ($description) $html .= '<p class="mfse-description">'.esc_html($description).'</p>';
+    if (!empty($a['showPraise']) && function_exists('modfarm_bms_get_public_series_coverage')) {
+        $praise = modfarm_bms_get_public_series_coverage((int)$term->term_id, ['featured'=>true]);
+        $rows = ''; $count = 0;
+        foreach ($praise as $entry) {
+            $title_text = trim((string)($entry['title'] ?? ''));
+            $quote = trim((string)($entry['quote'] ?? ''));
+            if (!$title_text && !$quote) continue;
+            $rows .= '<li>';
+            if ($title_text) $rows .= '<strong>'.esc_html($title_text).'</strong>';
+            if ($quote) $rows .= '<div>'.wpautop(esc_html($quote)).'</div>';
+            $credit = array_filter([$entry['attribution'] ?? '',$entry['attribution_detail'] ?? '']);
+            if (!empty($entry['reviewed_book_id'])) $credit[] = sprintf(__('On %s','modfarm'),get_the_title((int)$entry['reviewed_book_id']));
+            if ($credit) $rows .= '<small>'.esc_html(implode(' · ',$credit)).'</small>';
+            $url = esc_url($entry['source_url'] ?? '', ['http','https']);
+            if ($url) $rows .= '<small><a href="'.$url.'">'.esc_html__('Original source','modfarm').'</a></small>';
+            $rows .= '</li>';
+            if (++$count >= modfarm_se_range($a['praiseLimit'] ?? 4,1,8)) break;
+        }
+        if ($rows) $html .= '<ul class="mfse-praise" aria-label="'.esc_attr__('Praise and recognition','modfarm').'">'.$rows.'</ul>';
+    }
+    if ($description) $html .= '<div class="mfse-description">'.$description.'</div>';
+    if ($about) $html .= '<div class="mfse-about"><strong>'.esc_html__('About the Series','modfarm').'</strong>'.wpautop(esc_html($about)).'</div>';
     if ($world) $html .= '<div class="mfse-world"><strong>'.esc_html__('Explore the world','modfarm').'</strong><p>'.esc_html($world).'</p></div>';
     $html .= '<div class="mfse-actions">';
     if (($a['showStart'] ?? true) && $first) {
@@ -69,7 +95,7 @@ function modfarm_render_series_explorer_block($attributes, $content = '', $block
     $layout = modfarm_se_choice($a['layout'] ?? '', ['carousel','directory','gallery','showcase'],'showcase');
     $orientation = modfarm_se_choice($a['orientation'] ?? '', ['horizontal','vertical'],'vertical');
     $height = modfarm_se_choice($a['heightMode'] ?? '', ['auto','minimum','equal'],'equal');
-    $mobile = modfarm_se_choice($a['mobileNav'] ?? '', ['tabs','select'],'select');
+    $mobile = modfarm_se_choice($a['mobileNav'] ?? '', ['tabs','select','accordion'],'select');
     $tab = modfarm_se_choice($a['tabStyle'] ?? '', ['filled','outline','underline'],'filled');
     $ratio = modfarm_se_choice($a['imageRatio'] ?? '', ['2/3','1/1','4/3','16/9'],'2/3');
     $id = wp_unique_id('mfse-');
@@ -101,8 +127,13 @@ function modfarm_render_series_explorer_block($attributes, $content = '', $block
     $i = 0;
     foreach ($groups as $group) {
         $pages = array_chunk($group['items'],$per_view);
+        if ($grouped && $mobile === 'accordion') {
+            $html .= '<h2 class="mfse-accordion-heading" hidden><button type="button" id="'.esc_attr($id.'-accordion-'.$i).'" aria-expanded="false" aria-controls="'.esc_attr($id.'-group-'.$i).'" data-mfse-accordion="'.$i.'"><span class="mfse-accordion-copy"><span>'.esc_html($group['name']).'</span>';
+            if (!empty($group['subtitle'])) $html .= '<small>'.esc_html($group['subtitle']).'</small>';
+            if ($a['showGroupCount'] ?? true) $html .= '<small>'.esc_html(sprintf(_n('%s series','%s series',count($group['items']),'modfarm'),number_format_i18n(count($group['items'])))).'</small>';
+            $html .= '</span><span class="mfse-accordion-chevron" aria-hidden="true"></span></button></h2>';
+        }
         $html .= '<section class="mfse-panel" id="'.esc_attr($id.'-group-'.$i).'" data-mfse-panel="'.$i.'"'.($grouped?' role="tabpanel" aria-labelledby="'.esc_attr($id.'-tab-'.$i).'"':'').'>';
-        if (($a['groupBy'] ?? 'genre') !== 'none') $html .= '<h2 class="mfse-group-name">'.esc_html($group['name']).'</h2>';
         $html .= '<div class="mfse-pages">';
         foreach ($pages as $page_index=>$items) {
             $html .= '<div class="mfse-page" data-mfse-page="'.$page_index.'">';
@@ -155,3 +186,4 @@ add_action('rest_api_init', static function() {
         }
     ]);
 });
+

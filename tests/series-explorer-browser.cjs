@@ -12,11 +12,11 @@ const block = path.join(__dirname,'../modfarm-theme/modfarm-theme/blocks/series-
     const css=fs.readFileSync(path.join(block,'style.css'),'utf8');
     const js=fs.readFileSync(path.join(block,'view.js'),'utf8');
     await page.setContent('<style>body{margin:20px;font:16px system-ui}'+css+'</style>'+markup);
-    const showcase=page.locator('.mfse--showcase');
+    const showcase=page.locator('.mfse--showcase').first();
     assert.equal(await showcase.locator('[data-mfse-panel]:visible').count(),3,'No-JS content remains available');
     await page.addScriptTag({content:js});
     const blocks=page.locator('.mfse');
-    assert.equal(await blocks.count(),4);
+    assert.equal(await blocks.count(),5);
     for(let i=0;i<4;i++){
       const root=blocks.nth(i);
       await root.getByRole('tab',{name:/Military SF/}).click();
@@ -47,6 +47,22 @@ const block = path.join(__dirname,'../modfarm-theme/modfarm-theme/blocks/series-
     await dropdown.selectOption('0');
     assert.match(await root.locator('[data-mfse-panel]:not([hidden])').innerText(),/Dead Horizon/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal page overflow');
+    const accord=blocks.nth(4);
+    const accordion=accord.locator('[data-mfse-accordion]');
+    await accordion.first().waitFor({state:'visible'});
+    assert.equal(await accordion.count(),3);
+    assert.equal(await accord.locator('[data-mfse-accordion]:visible').count(),3,'All group headers remain visible');
+    assert.equal(await accord.locator('[data-mfse-panel]:visible').count(),1);
+    await accordion.nth(1).click();
+    assert.equal(await accordion.nth(1).getAttribute('aria-expanded'),'true');
+    assert.equal(await accord.locator('[data-mfse-panel]:visible').count(),1);
+    await accordion.nth(1).click();
+    assert.equal(await accord.locator('[data-mfse-panel]:visible').count(),0,'Can collapse selected group');
+    await page.setViewportSize({width:1100,height:900});
+    await accord.locator('[data-mfse-nav]').waitFor({state:'visible'});
+    assert.equal(await accord.getByRole('tab',{selected:true}).count(),1);
+    assert.equal(await accord.locator('.mfse-group-name').count(),0);
     console.log('Series Explorer browser tests passed.');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});
+

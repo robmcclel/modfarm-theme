@@ -32,9 +32,11 @@
     "imageRatio": {"type": "string", "default": "2/3"},
     "showHero": {"type": "boolean", "default": true},
     "showImage": {"type": "boolean", "default": true},
-    "descriptionMode": {"type": "string", "default": "short"},
-    "descriptionWords": {"type": "number", "default": 36},
+    "descriptionMode": {"type": "string", "default": "full"},
     "showHook": {"type": "boolean", "default": true},
+    "showPraise": {"type": "boolean", "default": false},
+    "praiseLimit": {"type": "number", "default": 4},
+    "showAbout": {"type": "boolean", "default": false},
     "showCount": {"type": "boolean", "default": true},
     "showGroupCount": {"type": "boolean", "default": true},
     "showGenre": {"type": "boolean", "default": true},
@@ -53,3 +55,4 @@
   "style": "file:./style.css",
   "editorStyle": "file:./editor.css"
 }
+
