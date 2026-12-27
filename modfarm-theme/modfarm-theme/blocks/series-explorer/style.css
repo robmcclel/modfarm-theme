@@ -36,7 +36,7 @@
 .mfse[data-height="equal"] .mfse-panel, .mfse[data-height="minimum"] .mfse-panel { min-height: var(--mfse-min-height,380px); }
 .mfse.is-enhanced[data-height="equal"] .mfse-panels, .mfse.is-enhanced[data-height="equal"] .mfse-pages { display: grid; }
 .mfse.is-enhanced[data-height="equal"] .mfse-panel, .mfse.is-enhanced[data-height="equal"] .mfse-page { grid-area: 1 / 1; }
-.mfse.is-enhanced[data-height="equal"] .mfse-panel[hidden], .mfse.is-enhanced[data-height="equal"] .mfse-page[hidden] { display: revert !important; visibility: hidden; pointer-events: none; }
+.mfse.is-enhanced[data-height="equal"] .mfse-panel[hidden], .mfse.is-enhanced[data-height="equal"] .mfse-page[hidden] { display: block !important; visibility: hidden; pointer-events: none; }
 .mfse.is-enhanced[data-height="equal"] .mfse-page[hidden] { display: grid !important; }
 .mfse-page { display: grid; gap: 1rem; min-width: 0; align-content: start; }
 .mfse:not(.is-enhanced) .mfse-page + .mfse-page, .mfse:not(.is-enhanced) .mfse-panel + .mfse-panel { margin-top: 1.5rem; }

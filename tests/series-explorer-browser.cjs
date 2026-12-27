@@ -34,7 +34,9 @@ const block = path.join(__dirname,'../modfarm-theme/modfarm-theme/blocks/series-
     await selected.focus(); await page.keyboard.press('Home');
     assert.match(await root.getByRole('tab',{selected:true}).innerText(),/Apocalyptic/);
     assert.match(await blocks.nth(1).getByRole('tab',{selected:true}).innerText(),/Military SF/,'Independent block state');
+    await root.locator('[data-mfse-panel]').nth(1).evaluate(el=>{el.style.minHeight='650px';});
     const height1=await root.locator('.mfse-panels').evaluate(el=>el.getBoundingClientRect().height);
+    assert.ok(height1>=650,'Equalization includes the taller inactive panel');
     await root.getByRole('tab',{name:/Military SF/}).click();
     const height2=await root.locator('.mfse-panels').evaluate(el=>el.getBoundingClientRect().height);
     assert.ok(Math.abs(height1-height2)<2,'Equalized group height');
