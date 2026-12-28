@@ -118,7 +118,7 @@ function modfarm_render_series_explorer_block($attributes, $content = '', $block
             if ($a['showGroupCount'] ?? true) $html .= '<small>'.esc_html(sprintf(_n('%s series','%s series',count($group['items']),'modfarm'),number_format_i18n(count($group['items'])))).'</small>';
             $html .= '</button>'; $i++;
         }
-        $html .= '</div><label class="mfse-mobile" hidden><span>'.esc_html__('Browse series by group','modfarm').'</span><select data-mfse-group-select>';
+        $html .= '</div><label class="mfse-mobile" hidden><select data-mfse-group-select aria-label="'.esc_attr__('Browse series by group','modfarm').'">';
         $i = 0;
         foreach ($groups as $group) $html .= '<option value="'.($i++).'">'.esc_html($group['name']).'</option>';
         $html .= '</select></label>';
