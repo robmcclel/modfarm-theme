@@ -96,6 +96,8 @@ foreach (['showcase','carousel','directory','gallery'] as $layout) {
     check(!str_contains($markup,'Secret Series')&&!str_contains($markup,'SECRET'),'No private books or world notes');
     check(str_contains($markup,'Public lore'),'Published world overview');
     check(!str_contains($markup,'mfse-group-name'),'No redundant group heading');
+    check(str_contains($markup,'<select data-mfse-group-select aria-label="Browse series by group">'),'Dropdown is accessible without a visible label');
+    check(!str_contains($markup,'>Browse series by group<'),'No visible dropdown heading');
     $html.=$markup;
 }
 $full=modfarm_se_card($catalog['fleet'],['descriptionMode'=>'short','descriptionWords'=>1,'showPraise'=>true,'showAbout'=>true],'showcase');
