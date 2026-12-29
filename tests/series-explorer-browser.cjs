@@ -16,7 +16,7 @@ const block = path.join(__dirname,'../modfarm-theme/modfarm-theme/blocks/series-
     assert.equal(await showcase.locator('[data-mfse-panel]:visible').count(),3,'No-JS content remains available');
     await page.addScriptTag({content:js});
     const blocks=page.locator('.mfse');
-    assert.equal(await blocks.count(),5);
+    assert.equal(await blocks.count(),7);
     for(let i=0;i<4;i++){
       const root=blocks.nth(i);
       await root.getByRole('tab',{name:/Military SF/}).click();
@@ -58,8 +58,24 @@ const block = path.join(__dirname,'../modfarm-theme/modfarm-theme/blocks/series-
     assert.equal(await accord.locator('[data-mfse-panel]:visible').count(),1);
     await accordion.nth(1).click();
     assert.equal(await accord.locator('[data-mfse-panel]:visible').count(),0,'Can collapse selected group');
+    const adaptiveAccordion=blocks.nth(5), adaptiveDropdown=blocks.nth(6);
+    const fleetAccordion=adaptiveAccordion.getByRole('button',{name:/Frontier & space adventure.*The Fleet/});
+    await fleetAccordion.waitFor({state:'visible'});
+    await fleetAccordion.click();
+    assert.equal(await fleetAccordion.getAttribute('aria-expanded'),'true');
+    assert.match(await adaptiveAccordion.locator('[data-mfse-panel]:not([hidden])').innerText(),/The Fleet/);
+    const adaptiveSelect=adaptiveDropdown.locator('[data-mfse-group-select]');
+    const fleetOption=adaptiveSelect.locator('option').filter({hasText:'Frontier & space adventure — The Fleet'});
+    assert.equal(await fleetOption.count(),1);
+    await adaptiveSelect.selectOption(await fleetOption.getAttribute('value'));
+    assert.match(await adaptiveDropdown.locator('[data-mfse-panel]:not([hidden])').innerText(),/The Fleet/);
     await page.setViewportSize({width:1100,height:900});
     await accord.locator('[data-mfse-nav]').waitFor({state:'visible'});
+    const fleetTab=adaptiveAccordion.getByRole('tab',{name:/Frontier & space adventure.*The Fleet/});
+    await fleetTab.waitFor({state:'visible'});
+    assert.equal(await fleetTab.getAttribute('aria-selected'),'true');
+    assert.equal(await fleetTab.locator('.mfse-nav-primary').evaluate(el=>getComputedStyle(el).fontWeight),'700');
+    assert.equal(await fleetTab.locator('.mfse-nav-secondary').evaluate(el=>getComputedStyle(el).fontWeight),'400');
     assert.equal(await accord.getByRole('tab',{selected:true}).count(),1);
     assert.equal(await accord.locator('.mfse-group-name').count(),0);
     console.log('Series Explorer browser tests passed.');

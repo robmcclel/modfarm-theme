@@ -38,7 +38,7 @@ function get_the_terms($id,$tax){global $assign;return array_map(fn($i)=>get_ter
 function get_the_title($post){return $post->post_title;}
 function get_permalink($id){return '/book/'.$id;}
 function get_term_link($term){return '/series/'.$term->slug;}
-function get_term_meta($id,$key,$single){return $id===1 ? (['_modfarm_marketing_hook'=>'Beyond the stars','_modfarm_marketing_pitch'=>'The frontier pitch.','_modfarm_marketing_about_series'=>'A reader-focused overview.'][$key]??'') : '';}
+function get_term_meta($id,$key,$single){return $id===1 ? (['_modfarm_marketing_hook'=>'Beyond the stars','_modfarm_marketing_discovery_label'=>'Frontier & space adventure','_modfarm_marketing_pitch'=>'The frontier pitch.','_modfarm_marketing_about_series'=>'A reader-focused overview.'][$key]??'') : '';}
 function wpautop($s){return $s ? '<p>'.$s.'</p>' : '';}
 function wp_kses_post($s){return $s;}
 function modfarm_bms_get_public_series_coverage($id,$filters){check($filters['featured']===true,'Only featured public praise');return $id===1?[['title'=>'Award recognition','quote'=>'','attribution'=>'Award jury']]:[];}
@@ -89,6 +89,24 @@ $manual=modfarm_se_catalog(['source'=>'selected','seriesSlugs'=>['iron-dawn','fl
 check(array_keys($manual)===['iron-dawn','fleet'],'Selected manual ordering');
 $groups=modfarm_se_groups($catalog,['groupBy'=>'custom','customGroups'=>[['name'=>'Action','series'=>['fleet','iron-dawn','fleet']],['name'=>'Space','series'=>['fleet']]]]);
 check(count($groups['custom-0']['items'])===2&&count($groups['custom-1']['items'])===1&&count($groups['other']['items'])===2,'Custom groups deduplicate within each group; allow overlap; keep remainder');
+
+$series_groups=modfarm_se_groups($catalog,['groupBy'=>'series']);
+$label_config=['navPrimaryLabel'=>'discovery','navSecondaryLabel'=>'series'];
+check(modfarm_se_nav_labels($series_groups['series-fleet'],[])===['primary'=>'The Fleet','secondary'=>''],'Old title-only navigation unchanged');
+check(modfarm_se_nav_labels($series_groups['series-fleet'],$label_config)===['primary'=>'Frontier & space adventure','secondary'=>'The Fleet'],'Discovery-primary and title-secondary');
+check(modfarm_se_nav_labels($series_groups['series-iron-dawn'],$label_config)===['primary'=>'Near future','secondary'=>'Iron Dawn'],'Missing discovery label falls back to classification');
+check(modfarm_se_nav_labels($series_groups['series-future'],$label_config)===['primary'=>'Future Series','secondary'=>''],'Unclassified and missing label fall back to series name without duplicate');
+check(modfarm_se_nav_labels($series_groups['series-fleet'],['navPrimaryLabel'=>'series','navSecondaryLabel'=>'hook'])===['primary'=>'The Fleet','secondary'=>'Beyond the stars'],'Marketing hook secondary');
+check(modfarm_se_nav_labels($series_groups['series-fleet'],['navPrimaryLabel'=>'pitch','navSecondaryLabel'=>'none'])===['primary'=>'The frontier pitch.','secondary'=>''],'Short pitch primary, no secondary');
+check(modfarm_se_nav_labels($series_groups['series-iron-dawn'],['navPrimaryLabel'=>'subgenre','navSecondaryLabel'=>'series'])===['primary'=>'Near future','secondary'=>'Iron Dawn'],'Subgenre navigation');
+check(modfarm_se_nav_labels($series_groups['series-fleet'],['navPrimaryLabel'=>'unknown','navSecondaryLabel'=>'unknown'])===['primary'=>'The Fleet','secondary'=>''],'Unknown sources use safe defaults');
+$custom=modfarm_se_groups($catalog,['groupBy'=>'custom','customGroups'=>[['name'=>'Action','subtitle'=>'Larger conflicts','series'=>['fleet','iron-dawn']],['name'=>'Space','series'=>['fleet']]]]);
+check(modfarm_se_nav_labels($custom['custom-0'],[])===['primary'=>'Action','secondary'=>'Larger conflicts'],'Legacy custom group subtitle retained');
+check(modfarm_se_nav_labels($custom['custom-0'],$label_config)===['primary'=>'Action','secondary'=>'Larger conflicts'],'Multi-series labels use group-owned content, not a member');
+check(modfarm_se_nav_labels($custom['other'],$label_config)===['primary'=>'Other series','secondary'=>''],'Other group is not renamed after a member');
+$multi=modfarm_se_groups($branch,['groupBy'=>'genre']);
+check(modfarm_se_nav_labels($multi['genre-military-sf'],['navPrimaryLabel'=>'genre','navSecondaryLabel'=>'hook'])===['primary'=>'Military SF','secondary'=>''],'Multi-series genre group remains taxonomy-driven');
+
 $html='';
 foreach (['showcase','carousel','directory','gallery'] as $layout) {
     $markup=modfarm_render_series_explorer_block(['layout'=>$layout,'groupBy'=>'genre','genreLevel'=>'branch','perView'=>1,'showWorld'=>true]);
@@ -107,6 +125,16 @@ check(substr_count($hook,'Beyond the stars')===1&&!str_contains($hook,'Veterans 
 $pitch=modfarm_se_card($catalog['fleet'],['descriptionMode'=>'pitch','showHook'=>false],'showcase');
 check(str_contains($pitch,'The frontier pitch.')&&!str_contains($pitch,'Beyond the stars'),'Exact curated pitch');
 $html.=modfarm_render_series_explorer_block(['layout'=>'showcase','groupBy'=>'genre','genreLevel'=>'branch','mobileNav'=>'accordion']);
+
+$adaptive=['layout'=>'showcase','groupBy'=>'series','navPrimaryLabel'=>'discovery','navSecondaryLabel'=>'series','showGroupCount'=>false,'navPrimaryFont'=>'heading','navSecondaryFont'=>'body','navPrimaryWeight'=>'700','navSecondaryWeight'=>'400','navPrimaryScale'=>145,'navSecondaryScale'=>90];
+$accordion_markup=modfarm_render_series_explorer_block($adaptive+['mobileNav'=>'accordion']);
+$dropdown_markup=modfarm_render_series_explorer_block($adaptive+['mobileNav'=>'select']);
+check(substr_count($accordion_markup,'class="mfse-nav-primary">Frontier &amp; space adventure</span>')===2,'Tabs and accordion share properly escaped primary label');
+check(substr_count($accordion_markup,'class="mfse-nav-secondary">The Fleet</small>')===2,'Tabs and accordion share secondary label');
+check(str_contains($dropdown_markup,'>Frontier &amp; space adventure — The Fleet</option>'),'Native dropdown uses both labels');
+check(!str_contains($accordion_markup,'mfse-nav-count')&&!str_contains($dropdown_markup,'>Browse series by group<'),'Group count independently hidden, no redundant heading');
+check(str_contains($accordion_markup,'--mfse-nav-primary-font:var(--mf-heading-font,inherit);') && str_contains($accordion_markup,'--mfse-nav-secondary-font:var(--mf-body-font,inherit);') && str_contains($accordion_markup,'--mfse-nav-primary-size:145%;') && str_contains($accordion_markup,'--mfse-nav-primary-weight:700;'),'Independent site typography roles, relative sizes and weights');
+$html.=$accordion_markup.$dropdown_markup;
 if(isset($argv[1])) file_put_contents($argv[1],$html);
 echo "Series Explorer PHP tests passed.\n";
 

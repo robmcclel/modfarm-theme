@@ -6,6 +6,9 @@
   const SSR = wp.serverSideRender.default || wp.serverSideRender;
   const options = list => list.map(([value,label]) => ({value,label}));
   const groupModes = options([['none','No groups'],['series','One tab per series'],['genre','Genre'],['subgenre','Subgenre'],['world','Fictional world'],['author','Author'],['tag','Book tag'],['language','Book language'],['custom','Custom groups']]);
+  const labelSources = options([['group','Group name'],['group-subtitle','Custom group subtitle'],['series','Series title'],['genre','Primary genre'],['subgenre','Subgenre(s)'],['discovery','Discovery Label'],['hook','Marketing Hook'],['pitch','Short Pitch']]);
+  const labelFonts = options([['inherit','Inherit'],['heading','Site heading font'],['body','Site body font']]);
+  const labelWeights = options([['default','Default'],['400','Regular'],['500','Medium'],['600','Semibold'],['700','Bold']]);
   const layouts = options([['carousel','Showcase carousel'],['directory','Series directory'],['gallery','Series gallery'],['showcase','Interactive showcase']]);
   wp.blocks.registerBlockType('modfarm/series-explorer', {
     title: 'Series Explorer', category: 'modfarm-theme', icon: 'book-alt',
@@ -86,6 +89,16 @@
             select('mobileNav','Mobile navigation',options([['select','Dropdown'],['tabs','Scrollable tabs'],['accordion','Accordion · expandable groups']])),
             select('tabStyle','Tab style',options([['filled','Filled'],['outline','Outlined'],['underline','Underline']])),
             toggle('showGroupCount','Show group series counts'),color('navBackground','Tab background'),color('navText','Tab text'),color('activeBackground','Active tab / action background'),color('activeText','Active tab / action text'),color('panelBackground','Panel background')),
+          el(PanelBody,{title:'Navigation labels',initialOpen:false},
+            select('navPrimaryLabel','Primary label',labelSources,'Missing labels fall back to the group name; a missing Discovery Label first tries the series genre.'),
+            select('navPrimaryFont','Primary font',labelFonts),
+            select('navPrimaryWeight','Primary weight',labelWeights),
+            range('navPrimaryScale','Primary size (% of inherited size)',50,180,1),
+            select('navSecondaryLabel','Secondary label',[{value:'none',label:'None'},...labelSources],'Marketing fields are used only when the group represents one series. Multi-series tabs use their own group labels.'),
+            a.navSecondaryLabel!=='none' && el(Fragment,null,
+              select('navSecondaryFont','Secondary font',labelFonts),
+              select('navSecondaryWeight','Secondary weight',labelWeights),
+              range('navSecondaryScale','Secondary size (% of inherited size)',50,180,1))),
           el(PanelBody,{title:'Display elements',initialOpen:false},
             toggle('showGenre','Primary genre'),toggle('showCount','Book count'),
             el(SelectControl,{label:'Description',value:['short','long'].includes(a.descriptionMode)?'full':a.descriptionMode,options:options([['full','Full'],['hook','Marketing Hook'],['pitch','Short Pitch'],['none','None']]),onChange:set('descriptionMode'),help:'Uses the saved Series description or the selected Marketing field.'}),
