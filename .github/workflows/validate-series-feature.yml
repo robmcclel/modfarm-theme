@@ -1,0 +1,28 @@
+name: Validate Series Feature
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate block registration, embedded lists and public data
+        run: |
+          php -l modfarm-theme/modfarm-theme/blocks/register-blocks.php
+          php -l modfarm-theme/modfarm-theme/blocks/archive-book-list/render.php
+          php -l modfarm-theme/modfarm-theme/blocks/series-feature/render.php
+          php -l modfarm-theme/modfarm-theme/inc/patterns/page-elements/series-feature.php
+          php tests/series-feature.php /tmp/series-feature.html
+      - name: Validate composer and responsive presentation
+        run: |
+          node --check modfarm-theme/modfarm-theme/blocks/series-feature/index.js
+          node --check modfarm-theme/modfarm-theme/blocks/shared/composite-regions.js
+          node tests/series-feature-composer.cjs
+          npm install --prefix /tmp/modfarm-feature-check --no-save --ignore-scripts playwright@1.56.1
+          CHROMIUM_PATH="$(command -v google-chrome)" NODE_PATH=/tmp/modfarm-feature-check/node_modules node tests/series-feature-browser.cjs /tmp/series-feature.html

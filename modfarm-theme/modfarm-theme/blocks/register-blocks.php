@@ -58,6 +58,7 @@ add_action('init', function () {
         'zone'                       => 'modfarm_render_zone_block',
         'simple-tabs'                => 'modfarm_render_simple_tabs_block',
         'series-explorer'            => 'modfarm_render_series_explorer_block',
+        'series-feature'             => 'modfarm_render_series_feature_block',
         'tab-panel'                  => 'modfarm_render_tab_panel',
         'smart-sequence'             => 'modfarm_render_smart_sequence_block',
         'smart-step'                 => 'modfarm_render_smart_step_block',
@@ -101,6 +102,11 @@ add_action('init', function () {
                 wp_register_script('modfarm-series-explorer-preview', get_template_directory_uri() . '/blocks/series-explorer/view.js', [], filemtime($block_dir . '/view.js'), true);
                 $script_deps[] = 'modfarm-series-explorer-preview';
             }
+            if ($slug === 'series-feature') {
+                $composer = get_template_directory() . '/blocks/shared/composite-regions.js';
+                wp_register_script('modfarm-composite-regions', get_template_directory_uri() . '/blocks/shared/composite-regions.js', ['wp-element', 'wp-components'], filemtime($composer), true);
+                $script_deps[] = 'modfarm-composite-regions';
+            }
             if ($slug === 'world') {
                 // One versioned stylesheet for frontend and both editor canvas modes.
                 wp_register_style('modfarm-world-style', get_template_directory_uri() . '/blocks/world/style.css', [], filemtime($block_dir . '/style.css'));
@@ -120,6 +126,9 @@ add_action('init', function () {
                 true
             );
 
+            if ($slug === 'series-feature') {
+                wp_localize_script($script_handle, 'modfarmSeriesFeatureConfig', json_decode(file_get_contents($block_dir . '/contract.json'), true));
+            }
             if ($slug === 'navigation-menu' && function_exists('modfarm_settings_font_library')) {
                 $font_options = [];
                 foreach (modfarm_settings_font_library() as $family => $font) {
@@ -154,5 +163,6 @@ add_action('init', function () {
         }
     }
 });
+
 
 

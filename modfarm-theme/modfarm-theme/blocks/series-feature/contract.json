@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "regions": {
+    "top": "Top (full width)",
+    "left": "Left column",
+    "right": "Right column",
+    "bottom": "Bottom (full width)"
+  },
+  "layouts": {
+    "hero": "Hero above columns",
+    "split": "Split feature",
+    "overlay": "Cinematic overlay",
+    "compact": "Compact feature"
+  },
+  "elements": {
+    "artwork": {
+      "label": "Series artwork",
+      "defaults": {
+        "source": "hero",
+        "ratio": "wide",
+        "position": "center"
+      }
+    },
+    "title": {
+      "label": "Series title",
+      "defaults": {
+        "level": "2"
+      }
+    },
+    "metadata": {
+      "label": "Genre and series details",
+      "defaults": {
+        "classification": "discovery",
+        "count": true,
+        "status": true
+      }
+    },
+    "description": {
+      "label": "Description",
+      "defaults": {
+        "source": "full",
+        "heading": ""
+      }
+    },
+    "coverage": {
+      "label": "Praise and promotion",
+      "defaults": {
+        "limit": 4,
+        "heading": ""
+      }
+    },
+    "comparables": {
+      "label": "Comparable works",
+      "defaults": {
+        "limit": 3,
+        "heading": ""
+      }
+    },
+    "world-overview": {
+      "label": "World overview",
+      "defaults": {
+        "heading": ""
+      }
+    },
+    "world-elements": {
+      "label": "World elements",
+      "defaults": {
+        "kind": "all",
+        "ids": [],
+        "series": "",
+        "limit": 3,
+        "detail": "summary",
+        "images": true,
+        "heading": ""
+      }
+    },
+    "actions": {
+      "label": "Reader actions",
+      "defaults": {
+        "start": true,
+        "series": true,
+        "startLabel": "Start reading",
+        "seriesLabel": "Explore series",
+        "customLabel": "",
+        "customUrl": ""
+      }
+    },
+    "books": {
+      "label": "Books in series",
+      "defaults": {
+        "display": "covers",
+        "columns": 6,
+        "heading": ""
+      }
+    },
+    "text": {
+      "label": "Custom text",
+      "defaults": {
+        "html": ""
+      }
+    }
+  },
+  "presets": {
+    "series-intro": {
+      "label": "Series Introduction",
+      "layout": "hero",
+      "regions": {
+        "top": [
+          {
+            "type": "artwork",
+            "source": "hero",
+            "ratio": "cinema",
+            "position": "center"
+          }
+        ],
+        "left": [
+          {
+            "type": "title"
+          },
+          {
+            "type": "metadata"
+          },
+          {
+            "type": "description",
+            "source": "hook"
+          },
+          {
+            "type": "coverage"
+          }
+        ],
+        "right": [
+          {
+            "type": "description",
+            "source": "full"
+          },
+          {
+            "type": "actions"
+          }
+        ],
+        "bottom": []
+      }
+    },
+    "marketing": {
+      "label": "Marketing Showcase",
+      "layout": "split",
+      "regions": {
+        "top": [],
+        "left": [
+          {
+            "type": "artwork",
+            "source": "cover",
+            "ratio": "portrait"
+          },
+          {
+            "type": "coverage"
+          }
+        ],
+        "right": [
+          {
+            "type": "title"
+          },
+          {
+            "type": "metadata"
+          },
+          {
+            "type": "description",
+            "source": "hook"
+          },
+          {
+            "type": "description",
+            "source": "about"
+          },
+          {
+            "type": "actions"
+          }
+        ],
+        "bottom": [
+          {
+            "type": "books"
+          }
+        ]
+      }
+    },
+    "world": {
+      "label": "World Introduction",
+      "layout": "overlay",
+      "regions": {
+        "top": [
+          {
+            "type": "artwork",
+            "source": "hero"
+          }
+        ],
+        "left": [
+          {
+            "type": "title"
+          },
+          {
+            "type": "metadata"
+          },
+          {
+            "type": "description",
+            "source": "pitch"
+          },
+          {
+            "type": "actions"
+          }
+        ],
+        "right": [
+          {
+            "type": "world-overview"
+          }
+        ],
+        "bottom": [
+          {
+            "type": "world-elements",
+            "limit": 4
+          }
+        ]
+      }
+    },
+    "spotlight": {
+      "label": "Spotlight",
+      "layout": "compact",
+      "regions": {
+        "top": [],
+        "left": [
+          {
+            "type": "artwork",
+            "source": "series",
+            "ratio": "portrait"
+          }
+        ],
+        "right": [
+          {
+            "type": "title"
+          },
+          {
+            "type": "metadata"
+          },
+          {
+            "type": "description",
+            "source": "pitch"
+          },
+          {
+            "type": "actions"
+          }
+        ],
+        "bottom": []
+      }
+    }
+  },
+  "worldTypes": {
+    "all": "All types",
+    "character": "Character",
+    "ship": "Ship / vessel",
+    "location": "Location",
+    "faction": "Faction / organization",
+    "technology": "Technology / magic",
+    "event": "Historical event",
+    "lore": "Lore / background",
+    "other": "Other"
+  }
+}
