@@ -137,7 +137,7 @@ function modfarm_se_catalog($a) {
 
 function modfarm_se_groups($catalog, $a) {
     $mode = $a['groupBy'] ?? 'genre';
-    if ($mode === 'none') return $catalog ? ['all'=>['name'=>__('All series','modfarm'),'items'=>array_values($catalog)]] : [];
+    if ($mode === 'none') return $catalog ? ['all'=>['name'=>__('All series','modfarm'),'kind'=>'all','items'=>array_values($catalog)]] : [];
     $groups = []; $remaining = $catalog;
     if ($mode === 'custom') {
         foreach ((array)($a['customGroups'] ?? []) as $group) {
@@ -149,7 +149,7 @@ function modfarm_se_groups($catalog, $a) {
                 if (!is_string($slug) || !isset($catalog[$slug])) continue;
                 $items[$slug] = $catalog[$slug]; unset($remaining[$slug]);
             }
-            if ($items) $groups['custom-'.count($groups)] = ['name'=>$name, 'items'=>array_values($items), 'subtitle'=>sanitize_text_field($group['subtitle'] ?? '')];
+            if ($items) $groups['custom-'.count($groups)] = ['name'=>$name, 'kind'=>'custom', 'items'=>array_values($items), 'subtitle'=>sanitize_text_field($group['subtitle'] ?? '')];
         }
     } else {
         if (!in_array($mode,['genre','subgenre','world','author','tag','language','series'],true)) $mode='genre';
@@ -161,12 +161,53 @@ function modfarm_se_groups($catalog, $a) {
                 } else $item = $record;
                 if (!$item['books']) continue;
                 $id = $mode.'-'.$key;
-                if (!isset($groups[$id])) $groups[$id] = ['name'=>$name, 'items'=>[]];
+                if (!isset($groups[$id])) $groups[$id] = ['name'=>$name, 'kind'=>$mode, 'items'=>[]];
                 $groups[$id]['items'][] = $item; unset($remaining[$slug]);
             }
         }
         if ($mode !== 'series') uasort($groups, static fn($l,$r)=>strnatcasecmp($l['name'],$r['name']));
     }
-    if (($a['includeOther'] ?? true) && $remaining) $groups['other'] = ['name'=>__('Other series','modfarm'),'items'=>array_values($remaining)];
+    if (($a['includeOther'] ?? true) && $remaining) $groups['other'] = ['name'=>__('Other series','modfarm'),'kind'=>'other','items'=>array_values($remaining)];
     return $groups;
+}
+
+/** Reader-facing label content is separate from the group's catalog identity. */
+function modfarm_se_nav_text($value) {
+    return is_string($value) ? trim(sanitize_text_field(strip_shortcodes($value))) : '';
+}
+
+function modfarm_se_nav_label_value($source, $group, $record) {
+    if ($source === 'group') return modfarm_se_nav_text($group['name']);
+    if ($source === 'group-subtitle') return modfarm_se_nav_text($group['subtitle'] ?? '');
+    if ($source === 'none') return '';
+    // Use the actual taxonomy name when the tab is a genre/subgenre group.
+    if (!$record) {
+        if ($source === 'genre' && in_array($group['kind'] ?? '', ['genre','subgenre'], true)) return modfarm_se_nav_text($group['name']);
+        if ($source === 'subgenre' && ($group['kind'] ?? '') === 'subgenre') return modfarm_se_nav_text($group['name']);
+        return '';
+    }
+    if ($source === 'series') return modfarm_se_nav_text($record['term']->name);
+    if ($source === 'genre') return modfarm_se_nav_text($record['primary'] ?: implode(' · ', array_unique($record['genre'] ?? [])));
+    if ($source === 'subgenre') return modfarm_se_nav_text(implode(' · ', array_unique($record['subgenre'] ?? [])));
+    $keys = ['discovery'=>'_modfarm_marketing_discovery_label','hook'=>'_modfarm_marketing_hook','pitch'=>'_modfarm_marketing_pitch'];
+    return isset($keys[$source]) ? modfarm_se_nav_text(get_term_meta((int)$record['term']->term_id, $keys[$source], true)) : '';
+}
+
+/** Group labels never borrow marketing copy from a member of a multi-series group. */
+function modfarm_se_nav_labels($group, $a) {
+    $primary_sources = ['group','group-subtitle','series','genre','subgenre','discovery','hook','pitch'];
+    $primary_source = in_array($a['navPrimaryLabel'] ?? '', $primary_sources, true) ? $a['navPrimaryLabel'] : 'group';
+    $secondary_sources = array_merge(['none'], $primary_sources);
+    $secondary_source = in_array($a['navSecondaryLabel'] ?? '', $secondary_sources, true) ? $a['navSecondaryLabel'] : 'group-subtitle';
+    // "Other series" remains a group label even when just one unclassified series remains.
+    $record = count($group['items']) === 1 && !in_array($group['kind'] ?? '', ['other','all'],true) ? $group['items'][0] : null;
+    $primary = modfarm_se_nav_label_value($primary_source, $group, $record);
+    $secondary = modfarm_se_nav_label_value($secondary_source, $group, $record);
+    // Discovery positioning is optional; a classified genre is useful when it is absent.
+    if (!$primary && $record && $primary_source === 'discovery') $primary = modfarm_se_nav_label_value('genre', $group, $record);
+    if (!$primary) $primary = modfarm_se_nav_text($group['name']);
+    // A group may have curated descriptive copy even though a series field is inapplicable.
+    if (!$secondary && !$record && !in_array($secondary_source, ['none','group','group-subtitle'],true)) $secondary = modfarm_se_nav_text($group['subtitle'] ?? '');
+    if ($secondary !== '' && strcasecmp($primary, $secondary) === 0) $secondary = '';
+    return ['primary'=>$primary, 'secondary'=>$secondary];
 }

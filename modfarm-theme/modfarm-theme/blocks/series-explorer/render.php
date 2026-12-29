@@ -88,10 +88,21 @@ function modfarm_se_card($record, $a, $layout) {
     return $html.'</div></div></div></article>';
 }
 
+
+/** The same two label lines are used by desktop tabs and mobile accordions. */
+function modfarm_se_nav_label_html($labels, $group, $a) {
+    $html = '<span class="mfse-nav-primary">'.esc_html($labels['primary']).'</span>';
+    if ($labels['secondary'] !== '') $html .= '<small class="mfse-nav-secondary">'.esc_html($labels['secondary']).'</small>';
+    if ($a['showGroupCount'] ?? true) $html .= '<small class="mfse-nav-count">'.esc_html(sprintf(_n('%s series','%s series',count($group['items']),'modfarm'),number_format_i18n(count($group['items'])))).'</small>';
+    return $html;
+}
+
 function modfarm_render_series_explorer_block($attributes, $content = '', $block = null) {
     $a = $attributes;
     $groups = modfarm_se_groups(modfarm_se_catalog($a),$a);
     if (!$groups) return '';
+    foreach ($groups as &$group) $group['labels'] = modfarm_se_nav_labels($group,$a);
+    unset($group);
     $layout = modfarm_se_choice($a['layout'] ?? '', ['carousel','directory','gallery','showcase'],'showcase');
     $orientation = modfarm_se_choice($a['orientation'] ?? '', ['horizontal','vertical'],'vertical');
     $height = modfarm_se_choice($a['heightMode'] ?? '', ['auto','minimum','equal'],'equal');
@@ -102,6 +113,15 @@ function modfarm_render_series_explorer_block($attributes, $content = '', $block
     $grouped = ($a['groupBy'] ?? 'genre') !== 'none' && count($groups) > 1;
     $per_view = in_array($layout,['carousel','showcase'],true) ? 1 : modfarm_se_range($a['perView'] ?? 6,1,24);
     $style = '--mfse-nav-width:'.modfarm_se_range($a['navWidth'] ?? 32,20,50).'%;--mfse-columns:'.modfarm_se_range($a['columns'] ?? 3,1,5).';--mfse-ratio:'.$ratio.';--mfse-min-height:'.modfarm_se_range($a['minHeight'] ?? 380,0,900).'px;';
+
+    // Font roles use the existing ModFarm global typography; sizes are relative to the inherited block size.
+    foreach (['primary'=>'Primary','secondary'=>'Secondary'] as $part=>$suffix) {
+        $role = modfarm_se_choice($a['nav'.$suffix.'Font'] ?? '', ['inherit','heading','body'], 'inherit');
+        if ($role !== 'inherit') $style .= '--mfse-nav-'.$part.'-font:var(--mf-'.$role.'-font,inherit);';
+        $weight = modfarm_se_choice($a['nav'.$suffix.'Weight'] ?? '', ['default','400','500','600','700'], 'default');
+        if ($weight !== 'default') $style .= '--mfse-nav-'.$part.'-weight:'.$weight.';';
+        $style .= '--mfse-nav-'.$part.'-size:'.modfarm_se_range($a['nav'.$suffix.'Scale'] ?? ($part === 'primary' ? 100 : 76),50,180).'%;';
+    }
     foreach (['navBackground'=>'nav-bg','navText'=>'nav-text','activeBackground'=>'active-bg','activeText'=>'active-text','panelBackground'=>'panel-bg'] as $key=>$var) {
         $color = sanitize_hex_color($a[$key] ?? '');
         if ($color) $style .= '--mfse-'.$var.':'.$color.';';
@@ -113,14 +133,17 @@ function modfarm_render_series_explorer_block($attributes, $content = '', $block
         $html .= '<div class="mfse-nav" data-mfse-nav role="tablist" aria-label="'.esc_attr__('Series groups','modfarm').'" aria-orientation="'.esc_attr($orientation).'" hidden>';
         $i = 0;
         foreach ($groups as $group) {
-            $html .= '<button type="button" role="tab" id="'.esc_attr($id.'-tab-'.$i).'" aria-controls="'.esc_attr($id.'-group-'.$i).'" aria-selected="'.($i===0?'true':'false').'" tabindex="'.($i===0?'0':'-1').'" data-mfse-tab="'.$i.'"><span>'.esc_html($group['name']).'</span>';
-            if (!empty($group['subtitle'])) $html .= '<small>'.esc_html($group['subtitle']).'</small>';
-            if ($a['showGroupCount'] ?? true) $html .= '<small>'.esc_html(sprintf(_n('%s series','%s series',count($group['items']),'modfarm'),number_format_i18n(count($group['items'])))).'</small>';
+            $html .= '<button type="button" role="tab" id="'.esc_attr($id.'-tab-'.$i).'" aria-controls="'.esc_attr($id.'-group-'.$i).'" aria-selected="'.($i===0?'true':'false').'" tabindex="'.($i===0?'0':'-1').'" data-mfse-tab="'.$i.'">'.modfarm_se_nav_label_html($group['labels'],$group,$a);
             $html .= '</button>'; $i++;
         }
         $html .= '</div><label class="mfse-mobile" hidden><select data-mfse-group-select aria-label="'.esc_attr__('Browse series by group','modfarm').'">';
         $i = 0;
-        foreach ($groups as $group) $html .= '<option value="'.($i++).'">'.esc_html($group['name']).'</option>';
+        foreach ($groups as $group) {
+            $labels = $group['labels'];
+            // A native select cannot render styled lines. Keep both labels as one readable option.
+            $label = implode(' — ', array_filter([$labels['primary'],$labels['secondary']], static fn($value)=>$value !== ''));
+            $html .= '<option value="'.($i++).'">'.esc_html($label).'</option>';
+        }
         $html .= '</select></label>';
     }
     $html .= '<div class="mfse-panels">';
@@ -128,9 +151,7 @@ function modfarm_render_series_explorer_block($attributes, $content = '', $block
     foreach ($groups as $group) {
         $pages = array_chunk($group['items'],$per_view);
         if ($grouped && $mobile === 'accordion') {
-            $html .= '<h2 class="mfse-accordion-heading" hidden><button type="button" id="'.esc_attr($id.'-accordion-'.$i).'" aria-expanded="false" aria-controls="'.esc_attr($id.'-group-'.$i).'" data-mfse-accordion="'.$i.'"><span class="mfse-accordion-copy"><span>'.esc_html($group['name']).'</span>';
-            if (!empty($group['subtitle'])) $html .= '<small>'.esc_html($group['subtitle']).'</small>';
-            if ($a['showGroupCount'] ?? true) $html .= '<small>'.esc_html(sprintf(_n('%s series','%s series',count($group['items']),'modfarm'),number_format_i18n(count($group['items'])))).'</small>';
+            $html .= '<h2 class="mfse-accordion-heading" hidden><button type="button" id="'.esc_attr($id.'-accordion-'.$i).'" aria-expanded="false" aria-controls="'.esc_attr($id.'-group-'.$i).'" data-mfse-accordion="'.$i.'"><span class="mfse-accordion-copy">'.modfarm_se_nav_label_html($group['labels'],$group,$a);
             $html .= '</span><span class="mfse-accordion-chevron" aria-hidden="true"></span></button></h2>';
         }
         $html .= '<section class="mfse-panel" id="'.esc_attr($id.'-group-'.$i).'" data-mfse-panel="'.$i.'"'.($grouped?' role="tabpanel" aria-labelledby="'.esc_attr($id.'-tab-'.$i).'"':'').'>';

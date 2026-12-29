@@ -28,3 +28,9 @@ No catalog schema changes or automatic site redesigns are made. The generic PPB 
 
 Run `php tests/series-explorer.php /tmp/series-explorer.html`, then `node tests/series-explorer-browser.cjs /tmp/series-explorer.html` with Playwright and Chromium installed.
 
+
+## Navigation labels
+
+In Navigation labels choose primary and secondary sources independently: Group name, Custom group subtitle, Series title, Primary genre, Subgenre(s), Discovery Label, Marketing Hook or Short Pitch (or None for the secondary line). Defaults preserve the existing group name/subtitle. Font role (inherit, site's Heading or Body font), weight and relative size are independent. Group counts retain their separate toggle. The grouped showcase's inner series buttons still use actual series names.
+
+Discovery Label is optional Series Marketing content, separate from genre taxonomy. Missing primary discovery text tries the classified genre before the group name. Missing other primary text falls back to the group name; empty or repeated secondary values are omitted. Multi-series and Other groups never use one member's marketing copy; genre groups may use the group taxonomy and custom groups can use their curated subtitle. Desktop tabs and mobile accordion render the same label lines. Native dropdown options combine the two into a single text label without a visible heading.
