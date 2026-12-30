@@ -1,10 +1,19 @@
 .mfsf {
   --mfsf-gap: var(--wp--style--block-gap, 1.25rem);
+  --mfsf-region-inset: clamp(1rem,2.6vw,2rem);
   display: grid;
   gap: calc(var(--mfsf-gap) * 1.6);
   min-width: 0;
   container-type: inline-size;
   overflow-wrap: anywhere;
+}
+/* Wide alignment keeps the theme's centering and width, but the default
+   global 1rem gutter would inset the hero artwork and the colored panel.
+   Scope this to the rendered block and its editor wrapper; explicit inline
+   Gutenberg padding remains authoritative (no !important). */
+.wp-block-modfarm-series-feature.mfsf.alignwide,
+.wp-block-modfarm-series-feature.mfsf-editor.alignwide {
+  padding-inline: 0;
 }
 .mfsf .mfsf-feature,
 .mfsf .mfsf-main-content,
@@ -19,7 +28,15 @@
   grid-template-columns: minmax(0,calc(var(--mfsf-left,50%) - var(--mfsf-gap)/2)) minmax(0,1fr);
 }
 .mfsf .mfsf-single-column { grid-template-columns: minmax(0,1fr); }
-.mfsf .mfsf-region-tinted { padding: clamp(1rem,2.6vw,2rem); }
+.mfsf .mfsf-region-tinted { padding: var(--mfsf-region-inset); }
+/* A colored feature or column needs equal breathing room for both content
+   columns, including an untinted sibling. Keep plain artwork-only columns,
+   full-width hero/book regions and the existing cinematic inset unchanged. */
+.mfsf.has-background .mfsf-main:not(.mfsf-has-backdrop) .mfsf-columns > .mfsf-region:has(> .mfsf-element:not(.mfsf-element-artwork)),
+.mfsf .mfsf-main:not(.mfsf-has-backdrop) .mfsf-columns:has(> .mfsf-region-tinted) > .mfsf-region:has(> .mfsf-element:not(.mfsf-element-artwork)) {
+  box-sizing: border-box;
+  padding: var(--mfsf-region-inset);
+}
 .mfsf .mfsf-element { min-width: 0; }
 .mfsf .mfsf-element > :first-child,.mfsf .mfsf-element > p:first-of-type { margin-block-start: 0; }
 .mfsf .mfsf-element > :last-child { margin-block-end: 0; }
