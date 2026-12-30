@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const path=require('node:path');
 (async()=>{
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
   try{
@@ -31,6 +32,56 @@ const fs=require('node:fs');
       );
       document.body.append(artwork);
     });
+    // Load the actual theme stylesheet *after* block styles, matching the
+    // frontend cascade that originally exposed the Wide alignment gutter.
+    await page.addStyleTag({content:fs.readFileSync(path.join(__dirname,'../modfarm-theme/modfarm-theme/assets/css/layout-widths.css'),'utf8')});
+    await page.evaluate(()=>{
+      const host=document.createElement('div');
+      host.className='is-layout-constrained';
+      document.body.append(host);
+      const wide=document.querySelector('#colored-feature').cloneNode(true);
+      wide.id='wide-feature';
+      wide.classList.add('alignwide','wp-block-modfarm-series-feature');
+      host.append(wide);
+      const custom=wide.cloneNode(true);
+      custom.id='wide-custom-padding';
+      custom.style.paddingLeft='12px';
+      custom.style.paddingRight='24px';
+      custom.style.paddingTop='8px';
+      host.append(custom);
+      const other=document.createElement('div');
+      other.id='unrelated-wide-block';
+      other.className='alignwide';
+      host.append(other);
+      const editor=document.createElement('div');
+      editor.className='editor-styles-wrapper';
+      const wrapper=document.createElement('div');
+      wrapper.id='wide-editor-wrapper';
+      wrapper.className='wp-block-modfarm-series-feature mfsf-editor alignwide';
+      editor.append(wrapper);
+      wrapper.append(wide.cloneNode(true));
+      wrapper.firstElementChild.id='wide-editor-preview';
+      document.body.append(editor);
+    });
+    const checkWideAlignment=async()=>{
+      const sizes=await page.evaluate(()=>{
+        const read=id=>{
+          const root=document.querySelector('#'+id), s=getComputedStyle(root), b=root.getBoundingClientRect();
+          const art=root.querySelector('.mfsf-region-top .mfsf-art-image')?.getBoundingClientRect();
+          return {width:b.width,left:b.left,right:b.right,padding:[parseFloat(s.paddingLeft),parseFloat(s.paddingRight),parseFloat(s.paddingTop)],art:art?[art.left-b.left,b.right-art.right]:null};
+        };
+        return {wide:read('wide-feature'),custom:read('wide-custom-padding'),unrelated:read('unrelated-wide-block'),editor:read('wide-editor-wrapper'),preview:read('wide-editor-preview')};
+      });
+      const flush=(a,message)=>assert.ok(a.every(v=>Math.abs(v)<1),message+': '+JSON.stringify(a));
+      flush(sizes.wide.padding.slice(0,2),'Wide Series Feature has no automatic gutter');
+      flush(sizes.wide.art,'Hero artwork touches both wide block edges');
+      assert.deepEqual(sizes.custom.padding,[12,24,8],'Native explicit padding is respected');
+      assert.deepEqual(sizes.custom.art,[12,24],'Artwork honors intentional padding');
+      assert.ok(sizes.unrelated.padding[0]>0&&sizes.unrelated.padding[1]>0,'Other Wide blocks preserve theme gutter');
+      assert.ok(Math.abs(sizes.wide.width-sizes.unrelated.width)<1,'Theme wide width is preserved');
+      flush(sizes.editor.padding.slice(0,2),'Editor wrapper has no automatic gutter');
+      flush(sizes.preview.art,'SSR preview artwork touches both feature edges');
+    };
     const checkInsets=async()=>{
       const sizes=await page.evaluate(()=>{
         const read=e=>{const s=getComputedStyle(e);return [parseFloat(s.paddingTop),parseFloat(s.paddingRight),parseFloat(s.paddingBottom),parseFloat(s.paddingLeft)];};
@@ -58,10 +109,12 @@ const fs=require('node:fs');
       assert.ok(sizes.overlayMain[1]>0,'Cinematic outer inset is retained');
     };
     await checkInsets();
+    await checkWideAlignment();
     for(const width of [390,320]){
       await page.setViewportSize({width,height:844});
       assert.equal(await getColumns(),1,'Mobile stacks the columns');
       await checkInsets();
+      await checkWideAlignment();
       const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
       assert.equal(overflow,false,'No mobile horizontal overflow at '+width);
     }
