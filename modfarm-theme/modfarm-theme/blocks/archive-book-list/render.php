@@ -54,7 +54,7 @@ if ( ! function_exists( 'modfarm_archive_book_list_taxonomy_defaults' ) ) {
 }
 
 if ( ! function_exists( 'modfarm_render_archive_book_list_block' ) ) :
-function modfarm_render_archive_book_list_block( $attributes, $content = '', $block = null, $series_term = null ) {
+function modfarm_render_archive_book_list_block( $attributes, $content = '', $block = null, $series_term = null, $feature_book_ids = null ) {
 
     // --------------------------------------------------
     // 1. BASIC ATTRIBUTES + ARCHIVE CONTEXT
@@ -102,6 +102,10 @@ function modfarm_render_archive_book_list_block( $attributes, $content = '', $bl
         'cardSampleFg'          => '',
     );
 
+    // Series Feature supplies its already-filtered catalog IDs in reading order.
+    // This is an internal PHP argument, not a public block attribute.
+    $feature = is_array( $feature_book_ids ) && $series_term instanceof WP_Term && 'book-series' === $series_term->taxonomy;
+    if ( $feature && ! $feature_book_ids ) return '';
     $a   = wp_parse_args( $attributes, $defaults );
     $display_layout  = in_array( (string) ( $a['display-layout'] ?? 'grid' ), array( 'grid', 'horizontal' ), true )
         ? (string) $a['display-layout']
@@ -127,7 +131,7 @@ function modfarm_render_archive_book_list_block( $attributes, $content = '', $bl
     $archive_show_button = null;
     $archive_show_sample = null;
 
-    if ( $qo instanceof WP_Term ) {
+    if ( $qo instanceof WP_Term && ! $feature ) {
         $taxonomy_defaults = modfarm_archive_book_list_taxonomy_defaults( (string) $qo->taxonomy );
 
         if ( ! empty( $taxonomy_defaults['books-in-row'] ) ) {
@@ -357,6 +361,7 @@ function modfarm_render_archive_book_list_block( $attributes, $content = '', $bl
             'taxonomy' => $qo->taxonomy,
             'field'    => 'term_id',
             'terms'    => (int) $qo->term_id,
+            'include_children' => ! $feature,
         );
     } elseif ( ! $is_books_archive ) {
         if ( ! is_admin() ) {
@@ -369,7 +374,7 @@ function modfarm_render_archive_book_list_block( $attributes, $content = '', $bl
         ? (int) $a['book-format']['id']
         : null;
 
-    if ( $qo instanceof WP_Term && $qo->taxonomy !== 'book-format' ) {
+    if ( ! $feature && $qo instanceof WP_Term && $qo->taxonomy !== 'book-format' ) {
         $term_format = absint( mfs_get_archive_term_meta( $qo->term_id, 'archive_format_filter', 0 ) );
         if ( $term_format ) {
             $format_term = $term_format;
@@ -464,9 +469,21 @@ function modfarm_render_archive_book_list_block( $attributes, $content = '', $bl
         return $query;
     };
 
-    $query = $query_books( $args );
+    if ( $feature ) {
+        // Retain exact direct Series membership, visibility and order; never
+        // require a publication-date meta row or inherit the archive filters.
+        $query_has_pagination = false;
+        $query = new WP_Query( array(
+            'post_type' => 'book', 'post_status' => 'publish', 'has_password' => false,
+            'post__in' => array_map( 'absint', $feature_book_ids ),
+            'posts_per_page' => -1, 'orderby' => 'post__in', 'no_found_rows' => true,
+            'tax_query' => $context_tax_query,
+        ) );
+    } else {
+        $query = $query_books( $args );
+    }
 
-    if ( $format_term && ! $query->have_posts() ) {
+    if ( ! $feature && $format_term && ! $query->have_posts() ) {
         $fallback_args = $args;
         $fallback_args['tax_query'] = $context_tax_query;
         $query = $query_books( $fallback_args );
@@ -657,7 +674,7 @@ function modfarm_render_archive_book_list_block( $attributes, $content = '', $bl
     ob_start();
 
     // Archive hero/default images (above grid)
-    if ( $qo instanceof WP_Term ) {
+    if ( $qo instanceof WP_Term && ! $feature ) {
         $display_hero    = (bool) mfs_get_archive_term_meta( $qo->term_id, 'archive_display_hero',    0 );
         $display_default = (bool) mfs_get_archive_term_meta( $qo->term_id, 'archive_display_default', 0 );
 
@@ -919,3 +936,4 @@ function modfarm_render_archive_book_list_block( $attributes, $content = '', $bl
     return ob_get_clean();
 }
 endif;
+
