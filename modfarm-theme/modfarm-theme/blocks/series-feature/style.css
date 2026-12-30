@@ -7,6 +7,14 @@
   container-type: inline-size;
   overflow-wrap: anywhere;
 }
+/* Wide alignment keeps the theme's centering and width, but the default
+   global 1rem gutter would inset the hero artwork and the colored panel.
+   Scope this to the rendered block and its editor wrapper; explicit inline
+   Gutenberg padding remains authoritative (no !important). */
+.wp-block-modfarm-series-feature.mfsf.alignwide,
+.wp-block-modfarm-series-feature.mfsf-editor.alignwide {
+  padding-inline: 0;
+}
 .mfsf .mfsf-feature,
 .mfsf .mfsf-main-content,
 .mfsf .mfsf-region { display: grid; gap: var(--mfsf-gap); min-width: 0; align-content: start; }
