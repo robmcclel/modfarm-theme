@@ -15,3 +15,4 @@ jobs:
       - run: node --check modfarm-theme/modfarm-theme/assets/js/modfarm-settings-ui.js
       - run: node tests/pattern-settings-save.cjs
       - run: php tests/offer-archive-pattern.php
+      - run: php tests/settings-admin-callback.php
