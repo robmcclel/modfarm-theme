@@ -3131,7 +3131,10 @@ function modfarm_settings_supports_starter(): bool {
     return true;
 }
 
-function modfarm_render_settings_page(array $draft = []) {
+function modfarm_render_settings_page($draft = []) {
+    // WP action callbacks may receive an empty string. Site Starter supplies an
+    // array explicitly; only that array should enable draft rendering.
+    $draft = is_array($draft) ? $draft : [];
     $is_draft = !empty($draft['form_id']);
     $option_group = 'modfarm_theme_settings_group';
     $option_name  = 'modfarm_theme_settings';
