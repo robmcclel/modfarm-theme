@@ -1,6 +1,13 @@
 <?php
 /** Rendering contract: public BMS data only, contextual Book, safe presentation. */
 define( 'ABSPATH', __DIR__ );
+class WP_Term { public $term_id = 20; public $taxonomy = 'book-series'; public $name = 'Test Series'; }
+function get_term($id, $taxonomy) { return 20 === $id ? new WP_Term() : null; }
+function is_tax($taxonomy) { return $GLOBALS['series_archive'] ?? false; }
+function do_action($name, ...$args) { $GLOBALS['presented'][] = $args; }
+function get_permalink($id) { return 'https://example.test/book/'; }
+function get_the_title($id) { return 'Volume One'; }
+function modfarm_bms_get_public_series_coverage($id) { check(20 === $id, 'Wrong Series'); return $GLOBALS['entries']; }
 function check( $ok, $message ) { if ( ! $ok ) throw new Exception( $message ); }
 function absint( $v ) { return abs( (int) $v ); }
 function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
@@ -18,7 +25,7 @@ function get_post_status( $id ) { return $GLOBALS['status']; }
 function get_post_field( $field, $id ) { return $GLOBALS['password']; }
 function get_post_meta() { throw new Exception( 'Renderer read raw metadata' ); }
 function is_singular( $type ) { return $GLOBALS['singular']; }
-function get_queried_object_id() { return 10; }
+function get_queried_object_id() { return $GLOBALS['query_id'] ?? 10; }
 function get_the_ID() { return 10; }
 function get_option( $key ) { return 'F j, Y'; }
 function wp_date( $format, $time, $zone = null ) { return ( new DateTimeImmutable( '@' . $time ) )->setTimezone( $zone ?: new DateTimeZone( 'UTC' ) )->format( $format ); }
@@ -62,8 +69,26 @@ $GLOBALS['entries'][0]['quote']="An unforgettable journey into the unknown.\n\nA
 $limit=$r;$limit['type']='all';$limit['limit']=1;$limited=modfarm_render_reviews_coverage_block($manual+array('regions'=>array($limit)));check(!str_contains($limited,'Could not put it down'), 'Region limit ignored');
 $noLinks=$r;$noLinks['showSource']=false;check(!str_contains(modfarm_render_reviews_coverage_block($manual+array('regions'=>array($noLinks))),'https://example.com'), 'Source link toggle ignored');
 $layouts='';foreach(array('cards','editorial','feature','compact') as $layout){$demo=$r;$demo['type']='all';$demo['layout']=$layout;$demo['title']=ucfirst($layout);$demo['columns']=4;$layouts.=modfarm_render_reviews_coverage_block($manual+array('regions'=>array($demo)));}
+$seriesManual = array( 'placement'=>'manual', 'sourceKind'=>'series', 'seriesId'=>20 );
+check(str_contains(modfarm_render_reviews_coverage_block($seriesManual), 'I. M. Author'), 'Manual Series source failed');
+$GLOBALS['series_archive']=true;
+// Test automatic archive resolution with its real term ID.
+$GLOBALS['query_id']=20;
+check(str_contains(modfarm_render_reviews_coverage_block(array('sourceKind'=>'series')), 'I. M. Author'), 'Automatic Series archive source failed');
+$GLOBALS['series_archive']=false;$GLOBALS['query_id']=10;
+check(''===modfarm_render_reviews_coverage_block(array('sourceKind'=>'invalid')), 'Unknown source broadened selection');
+$GLOBALS['presented']=array();
+$selection=$r;$selection['limit']=1;$selection['showSource']=false;$selection['showDate']=false;$selection['showTitles']=false;
+modfarm_render_reviews_coverage_block($manual+array('regions'=>array($selection)));
+$notification=$GLOBALS['presented'][0];
+check('book'===$notification[0] && 10===$notification[1] && 'coverage'===$notification[2] && 1===count($notification[3]), 'Schema selection does not match rendered filter and limit');
+check(!isset($notification[3][0]['source_url'],$notification[3][0]['coverage_date'],$notification[3][0]['title']), 'Hidden presentation fields leaked to schema notification');
+$GLOBALS['presented']=array();
+modfarm_render_reviews_coverage_block($manual+array('regions'=>array()));
+check(!$GLOBALS['presented'], 'Empty block contributed schema');
 $meta=json_decode(file_get_contents(__DIR__.'/../modfarm-theme/modfarm-theme/blocks/reviews-coverage/block.json'),true);check($meta['style']===$meta['editorStyle'], 'Editor and reader styles diverged');
 if(in_array('--fixture',$argv,true)) {
     $css=file_get_contents(__DIR__.'/../modfarm-theme/modfarm-theme/blocks/reviews-coverage/style.css');
     echo '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:18px/1.65 Arial,sans-serif;background:#f5f2ec;color:#182a35}.screen-reader-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}main{max-width:1300px;margin:auto}h1{padding:20px}' . $css . '</style></head><body><main><h1>Reviews & coverage · layout review</h1>' . $tabs . modfarm_render_reviews_coverage_block($attrs) . $layouts . '</main></body></html>';
 } else echo "Reviews & coverage rendering: passed\n";
+

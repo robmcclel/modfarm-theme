@@ -1,10 +1,10 @@
 {
   "apiVersion": 3,
   "name": "modfarm/reviews-coverage",
-  "title": "Book Reviews & Coverage",
+  "title": "Reviews & Coverage",
   "category": "modfarm-theme",
   "icon": "format-quote",
-  "description": "Display public Marketing reviews, author endorsements and press coverage in styled sections or tabs.",
+  "description": "Display public Book or Series reviews, author endorsements and press coverage in styled sections or tabs.",
   "keywords": ["reviews", "endorsements", "quotes", "coverage"],
   "usesContext": ["postId", "postType"],
   "supports": {
@@ -17,6 +17,8 @@
   "attributes": {
     "placement": {"type": "string", "enum": ["auto", "manual"], "default": "auto"},
     "bookId": {"type": "number", "default": 0},
+    "sourceKind": {"type": "string", "enum": ["book", "series"], "default": "book"},
+    "seriesId": {"type": "number", "default": 0},
     "display": {"type": "string", "enum": ["sections", "tabs"], "default": "sections"},
     "initialRegion": {"type": "string", "default": ""},
     "regions": {"type": "array", "default": null},

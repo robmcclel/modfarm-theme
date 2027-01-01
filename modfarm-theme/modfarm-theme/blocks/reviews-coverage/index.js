@@ -13,7 +13,7 @@
         return el(Fragment, {}, ...['background','text','accent'].map(key => el(BaseControl, {key, label: key[0].toUpperCase() + key.slice(1), help}, el(ColorPalette, {value: value[key] || undefined, onChange: color => change({[key]: color || ''})}))));
     }
     wp.blocks.registerBlockType('modfarm/reviews-coverage', {
-        title: 'Book Reviews & Coverage', category: 'modfarm-theme', icon: 'format-quote',
+        title: 'Reviews & Coverage', category: 'modfarm-theme', icon: 'format-quote',
         edit({attributes: a, setAttributes, context}) {
             const regions = a.regions === null || a.regions === undefined ? [defaults()] : a.regions;
             const preview = useRef(null);
@@ -22,6 +22,10 @@
             const currentId = context?.postId || editor.id;
             const currentType = context?.postType || editor.type;
             const manual = a.placement === 'manual';
+            const series = a.sourceKind === 'series';
+            const entityId = series ? a.seriesId : a.bookId;
+            const route = series ? '/wp/v2/book-series' : '/wp/v2/book';
+            const entityLabel = series ? 'Series' : 'Book';
             useEffect(() => {
                 const root = preview.current; if (!root) return;
                 const init = () => window.ModFarmCoverageInit?.(root);
@@ -31,14 +35,14 @@
             useEffect(() => {
                 if (!manual) return;
                 let active = true;
-                const timer = setTimeout(() => wp.apiFetch({path: '/wp/v2/book?status=publish&per_page=30&orderby=title&order=asc&_fields=id,title&search=' + encodeURIComponent(search)}).then(rows => {if (active) {setChoices(rows);setError('');}}).catch(() => {if (active) setError('Books could not be loaded. Check that BMS is active.');}), 250);
+                const timer = setTimeout(() => wp.apiFetch({path: route + '?per_page=30&' + (series ? 'hide_empty=false&orderby=name&order=asc&_fields=id,name&search=' : 'status=publish&orderby=title&order=asc&_fields=id,title&search=') + encodeURIComponent(search)}).then(rows => {if (active) {setChoices(rows);setError('');}}).catch(() => {if (active) setError(entityLabel + ' choices could not be loaded. Check that BMS is active.');}), 250);
                 return () => {active = false;clearTimeout(timer);};
-            }, [search,manual]);
+            }, [search,manual,series]);
             useEffect(() => {
                 let active = true;setSelected(null);
-                if (manual && a.bookId) wp.apiFetch({path:'/wp/v2/book/' + a.bookId + '?_fields=id,title,status'}).then(row => {if (active) setSelected(row);}).catch(() => {if (active) setError('The selected book is unavailable. Choose a published book.');});
+                if (manual && entityId) wp.apiFetch({path:route + '/' + entityId + (series ? '?_fields=id,name' : '?_fields=id,title,status')}).then(row => {if (active) setSelected(row);}).catch(() => {if (active) setError('The selected ' + entityLabel.toLowerCase() + ' is unavailable.');});
                 return () => {active=false;};
-            },[a.bookId,manual]);
+            },[entityId,manual,series]);
             const books = [...choices]; if (selected && !books.some(b => b.id === selected.id)) books.push(selected);
             const changeRegion = (index, patch) => setAttributes({regions: regions.map((r,i) => i === index ? {...r,...patch} : r)});
             const move = (index, offset) => { const next=[...regions]; [next[index],next[index+offset]]=[next[index+offset],next[index]];setAttributes({regions:next}); };
@@ -64,19 +68,21 @@
                     el(Button,{isDestructive:true,onClick:()=>setAttributes({regions:regions.filter((_,i)=>i!==index)})},'Remove region'));
             };
             return el(Fragment,{},el(InspectorControls,{},
-                el(PanelBody,{title:'Book & navigation'},
-                    el(SelectControl,{label:'Book source',value:a.placement,options:[{value:'auto',label:'Automatic · current Book'},{value:'manual',label:'Choose a Book'}],onChange:placement=>setAttributes({placement})}),
-                    manual && el(Fragment,{},el(TextControl,{label:'Find a Book',value:search,onChange:setSearch}),el(SelectControl,{label:'Book',value:String(a.bookId||0),options:[{value:'0',label:'Choose a Book…'},...books.map(b=>({value:String(b.id),label:decode(b.title?.rendered)}))],onChange:id=>setAttributes({bookId:Number(id)})})),
-                    el('p',{},'Automatic follows the Book in a Book page, template, or query loop. Choose a Book for a landing page or a template preview.'),
+                el(PanelBody,{title:'Source & navigation'},
+                    el(SelectControl,{label:'Coverage belongs to',value:a.sourceKind||'book',options:[{value:'book',label:'Book'},{value:'series',label:'Series'}],onChange:sourceKind=>{setChoices([]);setSelected(null);setSearch('');setAttributes({sourceKind});}}),
+                    el(SelectControl,{label:entityLabel + ' source',value:a.placement,options:[{value:'auto',label:'Automatic · current ' + entityLabel},{value:'manual',label:'Choose a ' + entityLabel}],onChange:placement=>setAttributes({placement})}),
+                    manual && el(Fragment,{},el(TextControl,{label:'Find a ' + entityLabel,value:search,onChange:setSearch}),el(SelectControl,{label:entityLabel,value:String(entityId||0),options:[{value:'0',label:'Choose a ' + entityLabel + '…'},...books.map(b=>({value:String(b.id),label:decode(series ? b.name : b.title?.rendered)}))],onChange:id=>setAttributes({[series?'seriesId':'bookId']:Number(id)})})),
+                    el('p',{},'Automatic Book follows a Book page or query loop. Automatic Series follows the current Series archive. Choose a named source for another page or a template preview.'),
                     el(SelectControl,{label:'Navigation',value:a.display,options:[{value:'sections',label:'Stacked regions'},{value:'tabs',label:'Tabbed regions'}],onChange:display=>setAttributes({display})}),
                     a.display==='tabs' && el(SelectControl,{label:'Initial region',value:a.initialRegion,options:[{value:'',label:'First available region'},...regions.filter(r=>r.enabled!==false).map(r=>({value:r.id,label:r.title||'Coverage'}))],onChange:initialRegion=>setAttributes({initialRegion})}),
-                    el('p',{},'Content comes from Book → Marketing → Quotes, reviews & external coverage. Only public entries on published, unprotected Books appear. Empty regions disappear.')),
+                    el('p',{},'Content comes from Book or Series Marketing → Coverage. Only public entries appear; individual Book reviews are never automatically promoted to Series praise. Empty regions disappear.')),
                 ...regions.map(panel),
                 el(PanelBody,{title:'Add region',initialOpen:true},el(Button,{variant:'secondary',disabled:regions.length>=32,onClick:()=>setAttributes({regions:[...regions,{...defaults(),id:newId()}]})},'Add coverage region')),
                 el(PanelBody,{title:'Block colors',initialOpen:false},el(Colors,{value:a,change:setAttributes,help:'Blank inherits site colors.'}))),
                 el('div',useBlockProps({ref:preview}),error&&el(Notice,{status:'warning',isDismissible:false},error),
-                    (!manual && currentType!=='book') || (manual && !a.bookId) ? el(Notice,{status:'info',isDismissible:false},'Book Reviews & Coverage · Choose a Book by name in block settings to preview, or use Automatic in a Book layout.') : el(wp.serverSideRender,{block:'modfarm/reviews-coverage',attributes:a,urlQueryArgs:currentId?{post_id:currentId}:{},EmptyResponsePlaceholder:()=>el('p',{},'No public coverage matches these regions. Add entries in the Book Marketing tab, set their visibility to Public, and check your filters.')})));
+                    (!manual && currentType!=='book') || (manual && !entityId) ? el(Notice,{status:'info',isDismissible:false},'Reviews & Coverage · Choose a Book or Series by name in block settings to preview, or use Automatic in its matching layout.') : el(wp.serverSideRender,{block:'modfarm/reviews-coverage',attributes:a,urlQueryArgs:currentId?{post_id:currentId}:{},EmptyResponsePlaceholder:()=>el('p',{},'No public coverage matches these regions. Add entries in the matching Marketing tab, set their visibility to Public, and check your filters.')})));
         },
         save(){return null;}
     });
 })(window.wp);
+

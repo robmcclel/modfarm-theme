@@ -33,12 +33,33 @@ function modfarm_coverage_regions( $input ): array {
     return $regions;
 }
 
+/** Existing blocks default to Book; Series may be selected or follow the archive. */
+function modfarm_coverage_source( array $attributes, $block = null ): array {
+    $kind = $attributes['sourceKind'] ?? 'book';
+    if ( ! in_array( $kind, array( 'book', 'series' ), true ) ) return array();
+    if ( 'manual' === ( $attributes['placement'] ?? 'auto' ) ) {
+        $id = absint( $attributes[ 'series' === $kind ? 'seriesId' : 'bookId' ] ?? 0 );
+    } elseif ( 'series' === $kind ) {
+        if ( ! is_tax( 'book-series' ) ) return array();
+        $id = get_queried_object_id();
+    } else {
+        $id = absint( $block->context['postId'] ?? 0 );
+        if ( ! $id && is_singular( 'book' ) ) $id = get_queried_object_id();
+        if ( ! $id && defined( 'REST_REQUEST' ) && REST_REQUEST ) $id = get_the_ID();
+    }
+    if ( ! $id ) return array();
+    if ( 'book' === $kind ) {
+        if ( 'book' !== get_post_type( $id ) || 'publish' !== get_post_status( $id ) || get_post_field( 'post_password', $id ) ) return array();
+    } else {
+        if ( ! ( get_term( $id, 'book-series' ) instanceof WP_Term ) ) return array();
+    }
+    return array( 'kind' => $kind, 'id' => (int) $id );
+}
+
+/** Compatibility for callers that only need a contextual Book. */
 function modfarm_coverage_book_id( array $attributes, $block = null ): int {
-    if ( 'manual' === ( $attributes['placement'] ?? 'auto' ) ) return absint( $attributes['bookId'] ?? 0 );
-    $id = absint( $block->context['postId'] ?? 0 );
-    if ( ! $id && is_singular( 'book' ) ) $id = get_queried_object_id();
-    if ( ! $id && defined( 'REST_REQUEST' ) && REST_REQUEST ) $id = get_the_ID();
-    return (int) $id;
+    $source = modfarm_coverage_source( $attributes, $block );
+    return 'book' === ( $source['kind'] ?? '' ) ? $source['id'] : 0;
 }
 
 function modfarm_coverage_entry_html( array $entry, array $region ): string {
@@ -60,16 +81,25 @@ function modfarm_coverage_entry_html( array $entry, array $region ): string {
         $parsed = DateTimeImmutable::createFromFormat( '!Y-m-d', $date );
         if ( $parsed && $parsed->format( 'Y-m-d' ) === $date ) $credit .= '<time datetime="' . esc_attr( $date ) . '">' . esc_html( wp_date( get_option( 'date_format' ), $parsed->getTimestamp(), new DateTimeZone( 'UTC' ) ) ) . '</time>';
     }
+    if ( ! empty( $entry['reviewed_book_id'] ) ) {
+        $book_id = (int) $entry['reviewed_book_id'];
+        if ( 'book' === get_post_type( $book_id ) && 'publish' === get_post_status( $book_id ) && ! get_post_field( 'post_password', $book_id ) ) {
+            $credit .= '<span class="mfcov-reviewed-book">' . esc_html__( 'About: ', 'modfarm-theme' ) . '<a href="' . esc_url( get_permalink( $book_id ) ) . '">' . esc_html( get_the_title( $book_id ) ) . '</a></span>';
+        }
+    }
     if ( $credit ) $html .= '<footer class="mfcov-credit">' . $credit . '</footer>';
     return $html . '</article>';
 }
 
 function modfarm_render_reviews_coverage_block( $attributes, $content = '', $block = null ): string {
-    if ( ! function_exists( 'modfarm_bms_get_public_coverage' ) || ! function_exists( 'modfarm_bms_coverage_types' ) ) return '';
-    $id = modfarm_coverage_book_id( $attributes, $block );
-    if ( ! $id || 'book' !== get_post_type( $id ) || 'publish' !== get_post_status( $id ) || get_post_field( 'post_password', $id ) ) return '';
-    // The public projection is the only source; never read protected raw meta.
-    $entries = modfarm_bms_get_public_coverage( $id );
+    if ( ! function_exists( 'modfarm_bms_coverage_types' ) ) return '';
+    $source = modfarm_coverage_source( $attributes, $block );
+    if ( ! $source ) return '';
+    $api = 'series' === $source['kind'] ? 'modfarm_bms_get_public_series_coverage' : 'modfarm_bms_get_public_coverage';
+    if ( ! function_exists( $api ) ) return '';
+    // Read only the explicit BMS public projection, including Series volume checks.
+    $entries = $api( $source['id'] );
+    $presented = array();
     $sections = array();
     foreach ( modfarm_coverage_regions( $attributes['regions'] ?? null ) as $region ) {
         $items = ''; $count = 0;
@@ -79,11 +109,17 @@ function modfarm_render_reviews_coverage_block( $attributes, $content = '', $blo
             $item = modfarm_coverage_entry_html( $entry, $region );
             if ( '' === $item ) continue;
             $items .= $item;
+            $visible = $entry;
+            if ( ! $region['showSource'] ) unset( $visible['source_url'] );
+            if ( ! $region['showDate'] ) unset( $visible['coverage_date'] );
+            if ( ! $region['showTitles'] && '' !== trim( (string) ( $visible['quote'] ?? '' ) ) ) unset( $visible['title'] );
+            $presented[] = $visible;
             if ( ++$count >= $region['limit'] ) break;
         }
         if ( $items ) $sections[] = array( 'region' => $region, 'html' => $items );
     }
     if ( ! $sections ) return '';
+    do_action( 'modfarm_public_marketing_presented', $source['kind'], $source['id'], 'coverage', $presented );
     $tabs = 'tabs' === ( $attributes['display'] ?? 'sections' ); $uid = wp_unique_id( 'mfcov-' );
     $style = '';
     foreach ( array( 'background', 'text', 'accent' ) as $key ) if ( isset( $attributes[$key] ) && is_string( $attributes[$key] ) && preg_match( '/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/iD', $attributes[$key] ) ) $style .= '--mfcov-' . $key . ':' . $attributes[$key] . ';';
@@ -109,3 +145,4 @@ function modfarm_render_reviews_coverage_block( $attributes, $content = '', $blo
     }
     return $html . '</div>';
 }
+
