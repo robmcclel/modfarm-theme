@@ -24,5 +24,8 @@ tree=render();button(tree,'Move up',1).props.onClick();assert.equal(attrs.region
 tree=render();button(tree,'Remove region',0).props.onClick();assert.equal(attrs.regions.length,1);
 tree=render();button(tree,'Add coverage region').props.onClick();assert.equal(attrs.regions.length,2);
 tree=render();control(tree,'Book source').props.onChange('manual');assert.equal(attrs.placement,'manual');
+tree=render();control(tree,'Coverage belongs to').props.onChange('series');assert.equal(attrs.sourceKind,'series');
+tree=render();control(tree,'Series').props.onChange('20');assert.equal(attrs.seriesId,20);
 assert.equal(spec.save(),null);assert.equal(metadata.style,metadata.editorStyle);
 console.log('Coverage editor region controls and navigation preservation: passed');
+
